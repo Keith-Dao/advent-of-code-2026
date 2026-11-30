@@ -1,5 +1,9 @@
 //! The day 1 solver.
 
+#![allow(unused)]
+
+use std::io::BufRead;
+
 /// Day 1 solver.
 pub struct Solver;
 
@@ -8,11 +12,11 @@ impl super::Solver for Solver {
         1
     }
 
-    fn part_1() -> i32 {
+    fn part_1<R: BufRead>(reader: &mut R) -> i32 {
         0
     }
 
-    fn part_2() -> i32 {
+    fn part_2<R: BufRead>(reader: &mut R) -> i32 {
         0
     }
 }
