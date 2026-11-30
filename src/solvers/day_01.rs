@@ -2,6 +2,7 @@
 
 #![allow(unused)]
 
+use super::Result;
 use std::io::BufRead;
 
 /// Day 1 solver.
@@ -12,11 +13,11 @@ impl super::Solver for Solver {
         1
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> i32 {
-        0
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
+        todo!()
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> i32 {
-        0
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
+        todo!()
     }
 }

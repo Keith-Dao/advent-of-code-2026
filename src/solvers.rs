@@ -17,18 +17,6 @@ mod day_10;
 mod day_11;
 mod day_12;
 
-/// Base trait implemented by each day's solver.
-pub trait Solver {
-    /// Returns the day being solved.
-    fn day() -> u8;
-
-    /// Solves part 1 of the puzzle.
-    fn part_1<R: BufRead>(reader: &mut R) -> i32;
-
-    /// Solves part 2 of the puzzle.
-    fn part_2<R: BufRead>(reader: &mut R) -> i32;
-}
-
 /// Possible errors encountered when running solvers.
 #[derive(Debug)]
 pub enum Error {
@@ -46,11 +34,26 @@ impl From<io::Error> for Error {
     }
 }
 
+/// The result type for solvers.
+type Result<T> = std::result::Result<T, Error>;
+
+/// Base trait implemented by each day's solver.
+pub trait Solver {
+    /// Returns the day being solved.
+    fn day() -> u8;
+
+    /// Solves part 1 of the puzzle.
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32>;
+
+    /// Solves part 2 of the puzzle.
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32>;
+}
+
 /// Runs both parts of a given solver and prints the results using the input file in `input_dir`.
 ///
 /// The input for a given day must be named `"day_{day_num}.txt"`, where `day_num` is the day number left padded with 0
 /// to two characters. For example, day one will be `"day_01.txt"` and day ten will be `"day_10.txt"`.
-pub fn full_solve<T: Solver>(input_dir: &Path) -> Result<(), Error> {
+pub fn full_solve<T: Solver>(input_dir: &Path) -> Result<()> {
     let day = T::day();
     println!("Day: {}", day);
 
@@ -58,16 +61,16 @@ pub fn full_solve<T: Solver>(input_dir: &Path) -> Result<(), Error> {
 
     let file = File::open(&input_path)?;
     let mut reader = BufReader::new(file);
-    println!("Part 1: {}", T::part_1(&mut reader));
+    println!("Part 1: {}", T::part_1(&mut reader)?);
 
     reader.seek(SeekFrom::Start(0))?;
-    println!("Part 2: {}", T::part_2(&mut reader));
+    println!("Part 2: {}", T::part_2(&mut reader)?);
 
     Ok(())
 }
 
 /// Registry of all available day solvers.
-const SOLVERS: &[fn(&Path) -> Result<(), Error>] = &[
+const SOLVERS: &[fn(&Path) -> Result<()>] = &[
     full_solve::<day_01::Solver>,
     full_solve::<day_02::Solver>,
     full_solve::<day_03::Solver>,
@@ -110,7 +113,7 @@ const SOLVERS: &[fn(&Path) -> Result<(), Error>] = &[
 /// let expected_error = Error::InvalidDay(0);
 /// assert!(matches!(run_result, Err(expected_error)));
 /// ```
-pub fn run(day: u8, input_dir: &Path) -> Result<(), Error> {
+pub fn run(day: u8, input_dir: &Path) -> Result<()> {
     if day == 0 || (day as usize) > SOLVERS.len() {
         return Err(Error::InvalidDay(day));
     }
