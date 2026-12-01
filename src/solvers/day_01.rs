@@ -4,6 +4,26 @@ use super::Result;
 use std::collections::HashMap;
 use std::io::BufRead;
 
+/// Creates a mapping from id to number of times it appears.
+///
+/// # Errors
+///
+/// IO errors from line reads.
+fn get_id_frequencies<R: BufRead>(reader: &mut R) -> Result<HashMap<i32, i32>> {
+    let mut counter = HashMap::new();
+    for line in reader.lines() {
+        let line = line?;
+        if line == "" {
+            break;
+        }
+
+        let x = line.parse().expect("Input lines are all numbers.");
+        *counter.entry(x).or_default() += 1;
+    }
+
+    Ok(counter)
+}
+
 /// Day 1 solver.
 pub struct Solver;
 
@@ -13,16 +33,7 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut counter = HashMap::<i32, i32>::new();
-        for line in reader.lines() {
-            let line = line?;
-            if line == "" {
-                break;
-            }
-
-            let x = line.parse::<i32>().expect("Input lines are all numbers.");
-            *counter.entry(x).or_default() += 1;
-        }
+        let counter = get_id_frequencies(reader)?;
 
         let mut top_0 = counter
             .iter()
@@ -49,16 +60,7 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut counter = HashMap::<i32, i32>::new();
-        for line in reader.lines() {
-            let line = line?;
-            if line == "" {
-                break;
-            }
-
-            let x = line.parse::<i32>().expect("Input lines are all numbers.");
-            *counter.entry(x).or_default() += 1;
-        }
+        let counter = get_id_frequencies(reader)?;
 
         let mut bottom_0 = counter
             .iter()
