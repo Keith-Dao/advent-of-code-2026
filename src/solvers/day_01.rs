@@ -13,8 +13,8 @@ fn get_id_frequencies<R: BufRead>(reader: &mut R) -> Result<HashMap<i32, i32>> {
     let mut counter = HashMap::new();
     for line in reader.lines() {
         let line = line?;
-        if line == "" {
-            break;
+        if line.is_empty() {
+            continue;
         }
 
         let x = line.parse().expect("Input lines are all numbers.");
