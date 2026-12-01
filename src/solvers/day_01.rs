@@ -24,6 +24,40 @@ fn get_id_frequencies<R: BufRead>(reader: &mut R) -> Result<HashMap<i32, i32>> {
     Ok(counter)
 }
 
+/// Candidate to be selected for the final product.
+///
+/// Ordering is done based on the id frequency.
+#[derive(PartialEq, Eq, PartialOrd, Ord, Copy, Clone)]
+struct Candidate {
+    /// The number of times the [`Candidate::id`] has appeared.
+    count: i32,
+
+    /// The id.
+    id: i32,
+}
+
+impl Candidate {
+    /// Makes a dummy candidate with the minimum frequency.
+    fn min() -> Self {
+        Self { count: 0, id: 0 }
+    }
+
+    /// Makes a dummy candidate with the maximum frequency.
+    fn max() -> Self {
+        Self {
+            count: i32::MAX,
+            id: 0,
+        }
+    }
+}
+
+impl From<(i32, i32)> for Candidate {
+    /// Converts a counter key-value tuple into a candidate.
+    fn from((id, count): (i32, i32)) -> Self {
+        Self { count, id }
+    }
+}
+
 /// Day 1 solver.
 pub struct Solver;
 
@@ -35,55 +69,50 @@ impl super::Solver for Solver {
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
         let counter = get_id_frequencies(reader)?;
 
-        let mut top_0 = counter
-            .iter()
-            .min_by_key(|(_, count)| **count)
-            .map(|(&x, &y)| (x, y))
-            .expect("Counter has at least 3 unique values.");
-        let mut top_1 = top_0;
-        let mut top_2 = top_0;
+        let mut candidates = [Candidate::min(); 3];
 
-        for (x, count) in counter {
-            if count > top_0.1 {
-                top_2 = top_1;
-                top_1 = top_0;
-                top_0 = (x, count);
-            } else if count > top_1.1 {
-                top_2 = top_1;
-                top_1 = (x, count);
-            } else if count > top_2.1 {
-                top_2 = (x, count);
+        for candidate in counter {
+            let candidate = Candidate::from(candidate);
+            if candidate > candidates[0] {
+                candidates[2] = candidates[1];
+                candidates[1] = candidates[0];
+                candidates[0] = candidate;
+            } else if candidate > candidates[1] {
+                candidates[2] = candidates[1];
+                candidates[1] = candidate;
+            } else if candidate > candidates[2] {
+                candidates[2] = candidate;
             }
         }
 
-        Ok(top_0.0 * top_1.0 * top_2.0)
+        Ok(candidates
+            .into_iter()
+            .map(|candidate| candidate.id)
+            .product())
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
         let counter = get_id_frequencies(reader)?;
+        let mut candidates = [Candidate::max(); 3];
 
-        let mut bottom_0 = counter
-            .iter()
-            .max_by_key(|(_, count)| **count)
-            .map(|(&x, &y)| (x, y))
-            .expect("Counter has at least 3 unique values.");
-        let mut bottom_1 = bottom_0;
-        let mut bottom_2 = bottom_0;
-
-        for (x, count) in counter {
-            if count < bottom_0.1 {
-                bottom_2 = bottom_1;
-                bottom_1 = bottom_0;
-                bottom_0 = (x, count);
-            } else if count < bottom_1.1 {
-                bottom_2 = bottom_1;
-                bottom_1 = (x, count);
-            } else if count < bottom_2.1 {
-                bottom_2 = (x, count);
+        for candidate in counter {
+            let candidate = Candidate::from(candidate);
+            if candidate < candidates[0] {
+                candidates[2] = candidates[1];
+                candidates[1] = candidates[0];
+                candidates[0] = candidate;
+            } else if candidate < candidates[1] {
+                candidates[2] = candidates[1];
+                candidates[1] = candidate;
+            } else if candidate < candidates[2] {
+                candidates[2] = candidate;
             }
         }
 
-        Ok(bottom_0.0 * bottom_1.0 * bottom_2.0)
+        Ok(candidates
+            .into_iter()
+            .map(|candidate| candidate.id)
+            .product())
     }
 }
 
