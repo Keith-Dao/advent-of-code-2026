@@ -56,7 +56,7 @@ impl super::Solver for Solver {
         let line = reader.lines().next().expect("Input has one line.")?;
 
         let mut result = 0;
-        let mut current = 0;
+        let mut current = get_order('r');
         for c in line.chars() {
             let target = get_order(c);
             result += get_distance(current, target);
@@ -76,7 +76,7 @@ impl super::Solver for Solver {
 
         let mut result = 0;
         let order = [0, 5, 4, 3, 2, 1];
-        let mut current = 0;
+        let mut current = get_order('r');
 
         for i in order {
             if counts[i] == 0 {
