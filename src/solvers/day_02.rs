@@ -6,7 +6,7 @@ use std::io::BufRead;
 const WAYPOINT_CYCLE: &str = "roygbv";
 const ALPHABET_SIZE: usize = 26;
 const MISSING_VALUE: usize = usize::MAX;
-const WAYPOINT_TO_ORDER: [usize; ALPHABET_SIZE] = {
+const WAYPOINT_TO_INDEX: [usize; ALPHABET_SIZE] = {
     let mut mapping = [MISSING_VALUE; 26];
 
     let mut i = 0;
@@ -19,29 +19,29 @@ const WAYPOINT_TO_ORDER: [usize; ALPHABET_SIZE] = {
     mapping
 };
 
-/// Convert a waypoint to to its order in the cycle.
-const fn get_order(waypoint: char) -> usize {
+/// Convert a waypoint to to its index in the cycle.
+const fn get_index(waypoint: char) -> usize {
     let waypoint = waypoint as u8;
     assert!(
         b'a' <= waypoint && waypoint <= b'z',
         "Waypoint must be a lowercase alphabet.",
     );
 
-    let order = WAYPOINT_TO_ORDER[(waypoint - b'a') as usize];
-    assert!(order != MISSING_VALUE, "Waypoint is not valid.");
+    let index = WAYPOINT_TO_INDEX[(waypoint - b'a') as usize];
+    assert!(index != MISSING_VALUE, "Waypoint is not valid.");
 
-    order
+    index
 }
 
-/// Gets the distance between the source waypoint's order and the next destination waypoint's order.
+/// Gets the distance from the source waypoint to the next destination waypoint.
 ///
 /// If source and destination is the same, the distance will be the full waypoint cycle.
-const fn get_distance(source: usize, mut destination: usize) -> usize {
-    if destination <= source {
-        destination += WAYPOINT_CYCLE.len();
+const fn get_distance(source_index: usize, mut destination_index: usize) -> usize {
+    if destination_index <= source_index {
+        destination_index += WAYPOINT_CYCLE.len();
     }
 
-    destination - source
+    destination_index - source_index
 }
 
 /// Day 2 solver.
@@ -56,9 +56,9 @@ impl super::Solver for Solver {
         let line = reader.lines().next().expect("Input has one line.")?;
 
         let mut result = 0;
-        let mut current = get_order('r');
+        let mut current = get_index('r');
         for c in line.chars() {
-            let target = get_order(c);
+            let target = get_index(c);
             result += get_distance(current, target);
             current = target;
         }
@@ -72,7 +72,7 @@ impl super::Solver for Solver {
         let mut seen_waypoints = 0usize;
         let mut result = 0;
         for c in line.chars() {
-            let order = get_order(c);
+            let order = get_index(c);
             let mask = 1 << order;
             if seen_waypoints & mask != 0 {
                 result += WAYPOINT_CYCLE.len();
