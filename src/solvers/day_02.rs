@@ -3,9 +3,18 @@
 use super::Result;
 use std::io::BufRead;
 
+/// The waypoint cycle order.
 const WAYPOINT_CYCLE: &str = "roygbv";
+
+/// Size for waypoint mapping.
+///
+/// All waypoints are guaranteed to be a lowercase alphabet.
 const ALPHABET_SIZE: usize = 26;
+/// Sentinel value for a waypoint that does not have an index.
 const MISSING_VALUE: usize = usize::MAX;
+/// The mapping from waypoint letter to its index in the cycle.
+///
+/// Use [`get_index`] to convert a waypoint to its index and handle invalid states.
 const WAYPOINT_TO_INDEX: [usize; ALPHABET_SIZE] = {
     let mut mapping = [MISSING_VALUE; 26];
 
@@ -19,7 +28,7 @@ const WAYPOINT_TO_INDEX: [usize; ALPHABET_SIZE] = {
     mapping
 };
 
-/// Convert a waypoint to to its index in the cycle.
+/// Converts a waypoint to to its index in the cycle.
 const fn get_index(waypoint: char) -> usize {
     let waypoint = waypoint as u8;
     assert!(
