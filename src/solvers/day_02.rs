@@ -81,9 +81,10 @@ impl super::Solver for Solver {
             }
         }
 
-        let mut current = get_order('r');
-        for target in (1..=WAYPOINT_CYCLE.len()).rev() {
-            let target = target % WAYPOINT_CYCLE.len();
+        let mut current = get_index('r');
+        let cycle_length = WAYPOINT_CYCLE.len();
+        for offset in 0..cycle_length {
+            let target = (cycle_length - offset) % cycle_length;
             if seen_waypoints & (1 << target) == 0 {
                 continue;
             }
