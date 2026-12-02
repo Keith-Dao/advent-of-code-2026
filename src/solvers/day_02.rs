@@ -1,13 +1,40 @@
 //! The day 2 solver.
 
 use super::Result;
-use std::collections::HashMap;
 use std::io::BufRead;
+
+const WAYPOINT_CYCLE: &str = "roygbv";
+const ALPHABET_SIZE: usize = 26;
+const MISSING_VALUE: usize = usize::MAX;
+const WAYPOINT_TO_ORDER: [usize; ALPHABET_SIZE] = {
+    let mut mapping = [MISSING_VALUE; 26];
+
+    let mut i = 0;
+    while i < WAYPOINT_CYCLE.len() {
+        let j = (WAYPOINT_CYCLE.as_bytes()[i] - b'a') as usize;
+        mapping[j] = i;
+        i += 1;
+    }
+
+    mapping
+};
+
+/// Convert a waypoint to to its order in the cycle.
+const fn get_order(waypoint: char) -> usize {
+    let waypoint = waypoint as u8;
+    assert!(
+        b'a' <= waypoint && waypoint <= b'z',
+        "Waypoint must be a lowercase alphabet.",
+    );
+
+    let order = WAYPOINT_TO_ORDER[(waypoint - b'a') as usize];
+    assert!(order != MISSING_VALUE, "Waypoint is not valid.");
+
+    order
+}
 
 /// Day 2 solver.
 pub struct Solver;
-
-const PATTERN: &str = "roygbv";
 
 impl super::Solver for Solver {
     fn day() -> u8 {
@@ -16,11 +43,6 @@ impl super::Solver for Solver {
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
         let mut result = 0;
-        let mapping = PATTERN
-            .chars()
-            .enumerate()
-            .map(|(i, c)| (c, i))
-            .collect::<HashMap<_, _>>();
         let mut current = 0;
         for line in reader.lines() {
             let line = line?;
@@ -29,9 +51,9 @@ impl super::Solver for Solver {
             }
 
             for c in line.chars() {
-                let target = *mapping.get(&c).unwrap();
+                let target = get_order(c);
                 let distance = if target <= current {
-                    target + PATTERN.len() - current
+                    target + WAYPOINT_CYCLE.len() - current
                 } else {
                     target - current
                 };
@@ -45,11 +67,6 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mapping = PATTERN
-            .chars()
-            .enumerate()
-            .map(|(i, c)| (c, i))
-            .collect::<HashMap<_, _>>();
         let mut counts = [0; 6];
         let mut result = 0;
         for line in reader.lines() {
@@ -59,7 +76,7 @@ impl super::Solver for Solver {
             }
 
             for c in line.chars() {
-                counts[*mapping.get(&c).unwrap()] += 1;
+                counts[get_order(c)] += 1;
             }
 
             let order = [0, 5, 4, 3, 2, 1];
@@ -72,7 +89,7 @@ impl super::Solver for Solver {
 
                 let target = i;
                 let distance = if target <= current {
-                    target + PATTERN.len() - current
+                    target + WAYPOINT_CYCLE.len() - current
                 } else {
                     target - current
                 };
