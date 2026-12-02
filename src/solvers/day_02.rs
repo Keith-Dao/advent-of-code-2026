@@ -16,7 +16,7 @@ const MISSING_VALUE: usize = usize::MAX;
 ///
 /// Use [`get_index`] to convert a waypoint to its index and handle invalid states.
 const WAYPOINT_TO_INDEX: [usize; ALPHABET_SIZE] = {
-    let mut mapping = [MISSING_VALUE; 26];
+    let mut mapping = [MISSING_VALUE; ALPHABET_SIZE];
 
     let mut i = 0;
     while i < WAYPOINT_CYCLE.len() {
