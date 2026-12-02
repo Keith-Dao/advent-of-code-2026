@@ -69,23 +69,26 @@ impl super::Solver for Solver {
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
         let line = reader.lines().next().expect("Input has one line.")?;
 
-        let mut counts = [0; 6];
+        let mut seen_waypoints = 0usize;
+        let mut result = 0;
         for c in line.chars() {
-            counts[get_order(c)] += 1;
+            let order = get_order(c);
+            let mask = 1 << order;
+            if seen_waypoints & mask != 0 {
+                result += WAYPOINT_CYCLE.len();
+            } else {
+                seen_waypoints |= mask;
+            }
         }
 
-        let mut result = 0;
-        let order = [0, 5, 4, 3, 2, 1];
         let mut current = get_order('r');
-
-        for i in order {
-            if counts[i] == 0 {
+        for target in (1..=WAYPOINT_CYCLE.len()).rev() {
+            let target = target % WAYPOINT_CYCLE.len();
+            if seen_waypoints & (1 << target) == 0 {
                 continue;
             }
 
-            let target = i;
             result += get_distance(current, target);
-            result += (counts[i] - 1) * 6;
             current = target;
         }
 
