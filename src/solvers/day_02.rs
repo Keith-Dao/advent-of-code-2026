@@ -33,6 +33,17 @@ const fn get_order(waypoint: char) -> usize {
     order
 }
 
+/// Gets the distance between the source waypoint's order and the next destination waypoint's order.
+///
+/// If source and destination is the same, the distance will be the full waypoint cycle.
+const fn get_distance(source: usize, mut destination: usize) -> usize {
+    if destination <= source {
+        destination += WAYPOINT_CYCLE.len();
+    }
+
+    destination - source
+}
+
 /// Day 2 solver.
 pub struct Solver;
 
@@ -42,19 +53,13 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut result = 0;
-        let mut current = 0;
         let line = reader.lines().next().expect("Input has one line.")?;
 
+        let mut result = 0;
+        let mut current = 0;
         for c in line.chars() {
             let target = get_order(c);
-            let distance = if target <= current {
-                target + WAYPOINT_CYCLE.len() - current
-            } else {
-                target - current
-            };
-
-            result += distance;
+            result += get_distance(current, target);
             current = target;
         }
 
@@ -62,13 +67,14 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut counts = [0; 6];
-        let mut result = 0;
         let line = reader.lines().next().expect("Input has one line.")?;
+
+        let mut counts = [0; 6];
         for c in line.chars() {
             counts[get_order(c)] += 1;
         }
 
+        let mut result = 0;
         let order = [0, 5, 4, 3, 2, 1];
         let mut current = 0;
 
@@ -78,12 +84,7 @@ impl super::Solver for Solver {
             }
 
             let target = i;
-            let distance = if target <= current {
-                target + WAYPOINT_CYCLE.len() - current
-            } else {
-                target - current
-            };
-            result += distance;
+            result += get_distance(current, target);
             result += (counts[i] - 1) * 6;
             current = target;
         }
