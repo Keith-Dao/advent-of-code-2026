@@ -88,7 +88,6 @@ impl super::Solver for Solver {
 
 #[cfg(test)]
 mod tests {
-    use dedent::dedent;
     use rstest::rstest;
     use std::io;
 
@@ -97,18 +96,10 @@ mod tests {
     use super::*;
 
     #[rstest]
-    #[case(
-        dedent!("
-            obbvb
-            "),
-        16
-    )]
-    #[case(
-        dedent!("
-            roygbv
-            "),
-        11
-    )]
+    #[case("obbvb", 16)]
+    #[case("roygbv", 11)]
+    #[case("vbgyor", 30)]
+    #[case("vvvvvv", 35)]
     fn test_part_1(#[case] input: &str, #[case] expected: i32) {
         let mut reader = io::Cursor::new(input);
 
@@ -117,12 +108,10 @@ mod tests {
     }
 
     #[rstest]
-    #[case(
-        dedent!("
-            rybryb
-            "),
-        32
-    )]
+    #[case("rybryb", 32)]
+    #[case("vrvbvg", 33)]
+    #[case("groovyyoyo", 55)]
+    #[case("roygbvroygbvroygbv", 103)]
     fn test_part_2(#[case] input: &str, #[case] expected: i32) {
         let mut reader = io::Cursor::new(input);
 
