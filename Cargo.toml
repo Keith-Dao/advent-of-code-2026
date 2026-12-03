@@ -13,3 +13,6 @@ path = "src/main.rs"
 [dev-dependencies]
 dedent = "0.1.1"
 rstest = "0.29.1"
+
+[profile.release]
+debug = true
