@@ -7,8 +7,8 @@ use std::io::BufRead;
 const TREE: char = '#';
 
 /// Convert a 2d index into its flattened index.
-const fn flatten_index(i: usize, j: usize, row_length: usize) -> usize {
-    i * row_length + j
+const fn flatten_index(i: isize, j: isize, row_length: usize) -> usize {
+    i as usize * row_length + j as usize
 }
 
 /// Day 3 solver.
@@ -88,7 +88,7 @@ impl super::Solver for Solver {
                 line.chars()
                     .enumerate()
                     .filter(|(_, c)| *c == TREE)
-                    .map(|(col_i, _)| (row_i, col_i)),
+                    .map(|(col_i, _)| (row_i as isize, col_i as isize)),
             );
         }
 
@@ -96,31 +96,25 @@ impl super::Solver for Solver {
         tree_locations.reverse();
         while let Some((row_i, col_i)) = tree_locations.pop() {
             for &(row_j, col_j) in &tree_locations {
-                let d_row = row_j
-                    .checked_signed_diff(row_i)
-                    .expect("Row difference fits in isize range.");
-                let d_col = col_j
-                    .checked_signed_diff(col_i)
-                    .expect("Column difference fits in isize range.");
+                let d_row = row_j - row_i;
+                let d_col = col_j - col_i;
 
-                let point_to_check = match (
-                    row_i.checked_add_signed(d_col),
-                    col_i.checked_sub_signed(d_row),
-                ) {
-                    (Some(i), Some(j)) => flatten_index(i, j, row_length),
-                    _ => continue,
-                };
+                let check_row = row_i + d_col;
+                let check_col = col_i - d_row;
+                if check_row < 0 || check_col < 0 || check_col >= row_length as isize {
+                    continue;
+                }
+                let point_to_check = flatten_index(check_row, check_col, row_length);
                 if point_to_check >= has_tree.len() || !has_tree[point_to_check] {
                     continue;
                 }
 
-                let point_to_check = match (
-                    row_j.checked_add_signed(d_col),
-                    col_j.checked_sub_signed(d_row),
-                ) {
-                    (Some(i), Some(j)) => flatten_index(i, j, row_length),
-                    _ => continue,
-                };
+                let check_row = row_j + d_col;
+                let check_col = col_j - d_row;
+                if check_row < 0 || check_col < 0 || check_col >= row_length as isize {
+                    continue;
+                }
+                let point_to_check = flatten_index(check_row, check_col, row_length);
                 if point_to_check >= has_tree.len() || !has_tree[point_to_check] {
                     continue;
                 }
