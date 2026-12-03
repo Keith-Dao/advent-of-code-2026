@@ -75,12 +75,10 @@ impl super::Solver for Solver {
         }
 
         let mut result = 0;
-        for (tl_i, tl_j) in tree_locations.iter() {
-            for (tr_i, tr_j) in tree_locations.iter() {
-                if tl_i == tr_i && tl_j == tr_j {
-                    continue;
-                }
+        for (tl_i, tl_j) in tree_locations.clone() {
+            tree_locations.remove(&(tl_i, tl_j));
 
+            for &(tr_i, tr_j) in tree_locations.iter() {
                 let d_i = tr_i - tl_i;
                 let d_j = tr_j - tl_j;
 
@@ -93,7 +91,7 @@ impl super::Solver for Solver {
             }
         }
 
-        Ok(result / 4)
+        Ok(result)
     }
 }
 
