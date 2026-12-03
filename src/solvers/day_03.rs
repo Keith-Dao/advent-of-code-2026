@@ -1,7 +1,6 @@
 //! The day 3 solver.
 
 use super::Result;
-use std::collections::HashSet;
 use std::io::BufRead;
 
 /// The tree character in the input.
@@ -21,42 +20,56 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut tree_locations = vec![];
-        for line in reader.lines() {
+        let mut row_length = 0;
+        let mut has_tree = Vec::new();
+        let mut tree_locations = Vec::new();
+        for (row_i, line) in reader.lines().enumerate() {
             let line = line?;
             if line.is_empty() {
                 break;
             }
 
-            let mut trees_in_row = HashSet::new();
-            for (i, c) in line.bytes().enumerate() {
-                if c != TREE {
+            if row_length == 0 {
+                row_length = line.len();
+            } else {
+                assert!(
+                    row_length == line.len(),
+                    "Input has inconsistent line lengths. Expected: {}, got: {}",
+                    row_length,
+                    line.len()
+                );
+            }
+
+            has_tree.extend(line.bytes().map(|c| c == TREE));
+            tree_locations.extend(
+                line.bytes()
+                    .enumerate()
+                    .filter(|(_, c)| *c == TREE)
+                    .map(|(col_i, _)| (row_i as isize, col_i as isize)),
+            );
+        }
+
+        // Allow for constant time removal while keeping ascending traversal.
+        tree_locations.reverse();
+
+        let mut result = 0;
+        while let Some((start_row, start_col)) = tree_locations.pop() {
+            for &(end_row, end_col) in tree_locations.iter().rev() {
+                if start_row != end_row {
+                    break;
+                }
+
+                let distance = end_col - start_col;
+                let target_row = start_row + distance;
+
+                if target_row as usize * row_length >= has_tree.len()
+                    || !has_tree[flatten_index(target_row, start_col, row_length)]
+                    || !has_tree[flatten_index(target_row, end_col, row_length)]
+                {
                     continue;
                 }
 
-                trees_in_row.insert(i);
-            }
-
-            tree_locations.push(trees_in_row);
-        }
-
-        let mut result = 0;
-        for (row_i, trees_in_row) in tree_locations.iter().enumerate() {
-            for start_i in trees_in_row {
-                for end_i in trees_in_row {
-                    if end_i <= start_i {
-                        continue;
-                    }
-
-                    let distance = end_i - start_i;
-                    let target_row = row_i + distance;
-                    if target_row < tree_locations.len()
-                        && tree_locations[target_row].contains(&start_i)
-                        && tree_locations[target_row].contains(&end_i)
-                    {
-                        result += 1;
-                    }
-                }
+                result += 1;
             }
         }
 
