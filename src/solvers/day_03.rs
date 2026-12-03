@@ -109,23 +109,18 @@ impl super::Solver for Solver {
                 let d_row = row_j - row_i;
                 let d_col = col_j - col_i;
 
-                let check_row = row_i + d_col;
-                let check_col = col_i - d_row;
-                if check_row < 0 || check_col < 0 || check_col >= row_length as isize {
-                    continue;
-                }
-                let point_to_check = flatten_index(check_row, check_col, row_length);
-                if point_to_check >= trees.contains.len() || !trees.contains[point_to_check] {
-                    continue;
-                }
-
-                let check_row = row_j + d_col;
-                let check_col = col_j - d_row;
-                if check_row < 0 || check_col < 0 || check_col >= row_length as isize {
-                    continue;
-                }
-                let point_to_check = flatten_index(check_row, check_col, row_length);
-                if point_to_check >= trees.contains.len() || !trees.contains[point_to_check] {
+                if [(row_i, col_i), (row_j, col_j)]
+                    .into_iter()
+                    .any(|(source_row, source_col)| {
+                        let row = source_row + d_col;
+                        let col = source_col - d_row;
+                        row < 0
+                            || col < 0
+                            || col as usize >= row_length
+                            || row as usize * row_length >= trees.contains.len()
+                            || !trees.contains[flatten_index(row, col, row_length)]
+                    })
+                {
                     continue;
                 }
 
