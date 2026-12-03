@@ -4,7 +4,8 @@ use super::Result;
 use std::collections::HashSet;
 use std::io::BufRead;
 
-const TREE: char = '#';
+/// The tree character in the input.
+const TREE: u8 = b'#';
 
 /// Convert a 2d index into its flattened index.
 const fn flatten_index(i: isize, j: isize, row_length: usize) -> usize {
@@ -28,7 +29,7 @@ impl super::Solver for Solver {
             }
 
             let mut trees_in_row = HashSet::new();
-            for (i, c) in line.chars().enumerate() {
+            for (i, c) in line.bytes().enumerate() {
                 if c != TREE {
                     continue;
                 }
@@ -63,8 +64,8 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut has_tree = Vec::new();
         let mut row_length = 0;
+        let mut has_tree = Vec::new();
         let mut tree_locations = Vec::new();
         for (row_i, line) in reader.lines().enumerate() {
             let line = line?;
@@ -83,9 +84,9 @@ impl super::Solver for Solver {
                 );
             }
 
-            has_tree.extend(line.chars().map(|c| c == TREE));
+            has_tree.extend(line.bytes().map(|c| c == TREE));
             tree_locations.extend(
-                line.chars()
+                line.bytes()
                     .enumerate()
                     .filter(|(_, c)| *c == TREE)
                     .map(|(col_i, _)| (row_i as isize, col_i as isize)),
