@@ -6,39 +6,40 @@ use std::io::BufRead;
 /// The tree character in the input.
 const TREE: u8 = b'#';
 
-/// A set that densely stores items that have been added.
-struct DenseSet<T> {
+/// A struct containing the tree locations.
+struct Trees {
     contains: Vec<bool>,
-    locations: Vec<T>,
+    locations: Vec<(isize, isize)>,
+    row_length: usize,
 }
 
-impl<T> DenseSet<T> {
-    /// Create a new empty set.
+impl Trees {
+    /// Create a new empty trees struct.
     fn new() -> Self {
         Self {
             contains: Vec::new(),
             locations: Vec::new(),
+            row_length: 0,
         }
     }
 }
 
 /// Extract the tree locations into a set and the get the input's row length.
-fn extract_trees<R: BufRead>(reader: &mut R) -> Result<(DenseSet<(isize, isize)>, usize)> {
-    let mut row_length = 0;
-    let mut trees = DenseSet::new();
+fn extract_trees<R: BufRead>(reader: &mut R) -> Result<Trees> {
+    let mut trees = Trees::new();
     for (row, line) in reader.lines().enumerate() {
         let line = line?;
         if line.is_empty() {
             break;
         }
 
-        if row_length == 0 {
-            row_length = line.len();
+        if trees.row_length == 0 {
+            trees.row_length = line.len();
         } else {
             assert!(
-                row_length == line.len(),
+                trees.row_length == line.len(),
                 "Input has inconsistent line lengths. Expected: {}, got: {}",
-                row_length,
+                trees.row_length,
                 line.len()
             );
         }
@@ -55,7 +56,7 @@ fn extract_trees<R: BufRead>(reader: &mut R) -> Result<(DenseSet<(isize, isize)>
     // Allow for constant time pop removal while keeping ascending traversal.
     trees.locations.reverse();
 
-    Ok((trees, row_length))
+    Ok(trees)
 }
 
 /// Convert a 2d index into its flattened index.
@@ -72,7 +73,7 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let (mut trees, row_length) = extract_trees(reader)?;
+        let mut trees = extract_trees(reader)?;
 
         let mut result = 0;
         while let Some((a_row, a_col)) = trees.locations.pop() {
@@ -84,9 +85,9 @@ impl super::Solver for Solver {
                 let distance = b_col - a_col;
                 let target_row = a_row + distance;
 
-                if target_row as usize * row_length >= trees.contains.len()
-                    || !trees.contains[flatten_index(target_row, a_col, row_length)]
-                    || !trees.contains[flatten_index(target_row, b_col, row_length)]
+                if target_row as usize * trees.row_length >= trees.contains.len()
+                    || !trees.contains[flatten_index(target_row, a_col, trees.row_length)]
+                    || !trees.contains[flatten_index(target_row, b_col, trees.row_length)]
                 {
                     continue;
                 }
@@ -99,11 +100,11 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let (mut trees, row_length) = extract_trees(reader)?;
+        let mut trees = extract_trees(reader)?;
 
         let mut result = 0;
         while let Some((a_row, a_col)) = trees.locations.pop() {
-            trees.contains[flatten_index(a_row, a_col, row_length)] = false;
+            trees.contains[flatten_index(a_row, a_col, trees.row_length)] = false;
 
             for &(b_row, b_col) in &trees.locations {
                 let row_change = b_row - a_row;
@@ -116,9 +117,9 @@ impl super::Solver for Solver {
                         let col = source_col - row_change;
                         row < 0
                             || col < 0
-                            || col as usize >= row_length
-                            || row as usize * row_length >= trees.contains.len()
-                            || !trees.contains[flatten_index(row, col, row_length)]
+                            || col as usize >= trees.row_length
+                            || row as usize * trees.row_length >= trees.contains.len()
+                            || !trees.contains[flatten_index(row, col, trees.row_length)]
                     })
                 {
                     continue;
