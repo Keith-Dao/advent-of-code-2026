@@ -6,6 +6,11 @@ use std::io::BufRead;
 
 const TREE: char = '#';
 
+/// Convert a 2d index into its flattened index.
+const fn flatten_index(i: usize, j: usize, row_length: usize) -> usize {
+    i * row_length + j
+}
+
 /// Day 3 solver.
 pub struct Solver;
 
@@ -58,40 +63,73 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut tree_locations = HashSet::new();
+        let mut has_tree = Vec::new();
+        let mut row_length = 0;
+        let mut tree_locations = Vec::new();
         for (row_i, line) in reader.lines().enumerate() {
             let line = line?;
             if line.is_empty() {
                 break;
             }
 
-            for (col_i, c) in line.chars().enumerate() {
-                if c != TREE {
-                    continue;
-                }
-
-                tree_locations.insert((row_i as i32, col_i as i32));
+            if row_length == 0 {
+                row_length = line.len();
+            } else {
+                assert!(
+                    row_length == line.len(),
+                    "Input has inconsistent line lengths. Expected: {}, got: {}",
+                    row_length,
+                    line.len()
+                );
             }
+
+            has_tree.extend(line.chars().map(|c| c == TREE));
+            tree_locations.extend(
+                line.chars()
+                    .enumerate()
+                    .filter(|(_, c)| *c == TREE)
+                    .map(|(col_i, _)| (row_i, col_i)),
+            );
         }
 
         let mut result = 0;
-        for (tl_i, tl_j) in tree_locations.clone() {
-            tree_locations.remove(&(tl_i, tl_j));
+        tree_locations.reverse();
+        while let Some((row_i, col_i)) = tree_locations.pop() {
+            for &(row_j, col_j) in &tree_locations {
+                let d_row = row_j
+                    .checked_signed_diff(row_i)
+                    .expect("Row difference fits in isize range.");
+                let d_col = col_j
+                    .checked_signed_diff(col_i)
+                    .expect("Column difference fits in isize range.");
 
-            for &(tr_i, tr_j) in tree_locations.iter() {
-                let d_i = tr_i - tl_i;
-                let d_j = tr_j - tl_j;
-
-                let bottom_left = (tl_i + d_j, tl_j - d_i);
-                let bottom_right = (tr_i + d_j, tr_j - d_i);
-
-                if tree_locations.contains(&bottom_left) && tree_locations.contains(&bottom_right) {
-                    result += 1;
+                let point_to_check = match (
+                    row_i.checked_add_signed(d_col),
+                    col_i.checked_sub_signed(d_row),
+                ) {
+                    (Some(i), Some(j)) => flatten_index(i, j, row_length),
+                    _ => continue,
+                };
+                if point_to_check >= has_tree.len() || !has_tree[point_to_check] {
+                    continue;
                 }
+
+                let point_to_check = match (
+                    row_j.checked_add_signed(d_col),
+                    col_j.checked_sub_signed(d_row),
+                ) {
+                    (Some(i), Some(j)) => flatten_index(i, j, row_length),
+                    _ => continue,
+                };
+                if point_to_check >= has_tree.len() || !has_tree[point_to_check] {
+                    continue;
+                }
+
+                result += 1
             }
         }
 
-        Ok(result)
+        Ok(result / 2)
     }
 }
 
