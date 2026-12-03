@@ -26,7 +26,7 @@ impl<T> DenseSet<T> {
 fn extract_trees<R: BufRead>(reader: &mut R) -> Result<(DenseSet<(isize, isize)>, usize)> {
     let mut row_length = 0;
     let mut trees = DenseSet::new();
-    for (row_i, line) in reader.lines().enumerate() {
+    for (row, line) in reader.lines().enumerate() {
         let line = line?;
         if line.is_empty() {
             break;
@@ -48,7 +48,7 @@ fn extract_trees<R: BufRead>(reader: &mut R) -> Result<(DenseSet<(isize, isize)>
             line.bytes()
                 .enumerate()
                 .filter(|(_, c)| *c == TREE)
-                .map(|(col_i, _)| (row_i as isize, col_i as isize)),
+                .map(|(col, _)| (row as isize, col as isize)),
         );
     }
 
@@ -59,8 +59,8 @@ fn extract_trees<R: BufRead>(reader: &mut R) -> Result<(DenseSet<(isize, isize)>
 }
 
 /// Convert a 2d index into its flattened index.
-const fn flatten_index(i: isize, j: isize, row_length: usize) -> usize {
-    i as usize * row_length + j as usize
+const fn flatten_index(row: isize, col: isize, row_length: usize) -> usize {
+    row as usize * row_length + col as usize
 }
 
 /// Day 3 solver.
@@ -75,18 +75,18 @@ impl super::Solver for Solver {
         let (mut trees, row_length) = extract_trees(reader)?;
 
         let mut result = 0;
-        while let Some((start_row, start_col)) = trees.locations.pop() {
-            for &(end_row, end_col) in trees.locations.iter().rev() {
-                if start_row != end_row {
+        while let Some((a_row, a_col)) = trees.locations.pop() {
+            for &(b_row, b_col) in trees.locations.iter().rev() {
+                if a_row != b_row {
                     break;
                 }
 
-                let distance = end_col - start_col;
-                let target_row = start_row + distance;
+                let distance = b_col - a_col;
+                let target_row = a_row + distance;
 
                 if target_row as usize * row_length >= trees.contains.len()
-                    || !trees.contains[flatten_index(target_row, start_col, row_length)]
-                    || !trees.contains[flatten_index(target_row, end_col, row_length)]
+                    || !trees.contains[flatten_index(target_row, a_col, row_length)]
+                    || !trees.contains[flatten_index(target_row, b_col, row_length)]
                 {
                     continue;
                 }
@@ -102,18 +102,18 @@ impl super::Solver for Solver {
         let (mut trees, row_length) = extract_trees(reader)?;
 
         let mut result = 0;
-        while let Some((row_i, col_i)) = trees.locations.pop() {
-            trees.contains[flatten_index(row_i, col_i, row_length)] = false;
+        while let Some((a_row, a_col)) = trees.locations.pop() {
+            trees.contains[flatten_index(a_row, a_col, row_length)] = false;
 
-            for &(row_j, col_j) in &trees.locations {
-                let d_row = row_j - row_i;
-                let d_col = col_j - col_i;
+            for &(b_row, b_col) in &trees.locations {
+                let row_change = b_row - a_row;
+                let col_change = b_col - a_col;
 
-                if [(row_i, col_i), (row_j, col_j)]
+                if [(a_row, a_col), (b_row, b_col)]
                     .into_iter()
                     .any(|(source_row, source_col)| {
-                        let row = source_row + d_col;
-                        let col = source_col - d_row;
+                        let row = source_row + col_change;
+                        let col = source_col - row_change;
                         row < 0
                             || col < 0
                             || col as usize >= row_length
