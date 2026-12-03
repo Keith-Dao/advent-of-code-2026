@@ -95,6 +95,8 @@ impl super::Solver for Solver {
         let mut result = 0;
         tree_locations.reverse();
         while let Some((row_i, col_i)) = tree_locations.pop() {
+            has_tree[flatten_index(row_i, col_i, row_length)] = false;
+
             for &(row_j, col_j) in &tree_locations {
                 let d_row = row_j - row_i;
                 let d_col = col_j - col_i;
@@ -123,7 +125,7 @@ impl super::Solver for Solver {
             }
         }
 
-        Ok(result / 2)
+        Ok(result)
     }
 }
 
