@@ -7,7 +7,7 @@ use std::io::BufRead;
 const WILDCARD: u8 = b'?';
 
 /// Gets the smallest repeating substring length.
-fn get_smallest_repeating_substring_length(barcode: String) -> usize {
+fn get_smallest_repeating_substring_length(barcode: &str) -> usize {
     let mut substr = vec![WILDCARD; barcode.len()];
     for length in 1..barcode.len() {
         substr[..length].copy_from_slice(&barcode.as_bytes()[..length]);
@@ -48,7 +48,7 @@ impl super::Solver for Solver {
                 continue;
             }
 
-            result += get_smallest_repeating_substring_length(line);
+            result += get_smallest_repeating_substring_length(&line);
         }
 
         Ok(result as _)
@@ -65,7 +65,7 @@ impl super::Solver for Solver {
             barcode.push_str(&line);
         }
 
-        Ok(get_smallest_repeating_substring_length(barcode) as _)
+        Ok(get_smallest_repeating_substring_length(&barcode) as _)
     }
 }
 
