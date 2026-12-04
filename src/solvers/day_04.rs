@@ -8,13 +8,9 @@ const WILDCARD: u8 = b'?';
 
 /// Gets the smallest repeating substring length.
 fn get_smallest_repeating_substring_length(barcode: String) -> usize {
+    let mut substr = vec![WILDCARD; barcode.len()];
     for length in 1..barcode.len() {
-        let mut substr = barcode
-            .as_bytes()
-            .iter()
-            .take(length)
-            .copied()
-            .collect::<Vec<_>>();
+        substr[..length].copy_from_slice(&barcode.as_bytes()[..length]);
         let mut i = 0;
 
         let mut is_valid = true;
