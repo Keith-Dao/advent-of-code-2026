@@ -18,7 +18,7 @@ fn get_smallest_repeating_substring_length(barcode: String) -> usize {
         let mut i = 0;
 
         let mut is_valid = true;
-        for c in barcode.bytes() {
+        for c in barcode.bytes().skip(length) {
             match (substr[i], c) {
                 (_, WILDCARD) => (),
                 (WILDCARD, c) => substr[i] = c,
