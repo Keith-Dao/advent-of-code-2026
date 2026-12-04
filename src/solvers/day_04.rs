@@ -11,10 +11,9 @@ fn get_smallest_repeating_substring_length(barcode: String) -> usize {
     let mut substr = vec![WILDCARD; barcode.len()];
     for length in 1..barcode.len() {
         substr[..length].copy_from_slice(&barcode.as_bytes()[..length]);
-        let mut i = 0;
 
         let mut is_valid = true;
-        for c in barcode.bytes().skip(length) {
+        for (c, i) in barcode.bytes().skip(length).zip((0..length).cycle()) {
             match (substr[i], c) {
                 (_, WILDCARD) => (),
                 (WILDCARD, c) => substr[i] = c,
@@ -24,9 +23,6 @@ fn get_smallest_repeating_substring_length(barcode: String) -> usize {
                     break;
                 }
             };
-
-            i += 1;
-            i %= length;
         }
 
         if is_valid {
