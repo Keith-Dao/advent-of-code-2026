@@ -11,19 +11,24 @@ fn get_smallest_repeating_pattern_length(barcode: &str, pattern: &mut [u8]) -> u
     for pattern_length in 1..barcode.len() {
         pattern[..pattern_length].copy_from_slice(&barcode.as_bytes()[..pattern_length]);
 
-        if barcode
+        let mut is_valid = true;
+        for (c, i) in barcode
             .bytes()
             .skip(pattern_length)
             .zip((0..pattern_length).cycle())
-            .all(|(c, i)| match (c, pattern[i]) {
-                (WILDCARD, _) => true,
-                (c, WILDCARD) => {
-                    pattern[i] = c;
-                    true
-                }
-                (c, expected_c) => c == expected_c,
-            })
         {
+            match (c, pattern[i]) {
+                (WILDCARD, _) => (),
+                (c, WILDCARD) => pattern[i] = c,
+                (c, expected_c) if c == expected_c => (),
+                _ => {
+                    is_valid = false;
+                    break;
+                }
+            }
+        }
+
+        if is_valid {
             return pattern_length;
         }
     }
