@@ -19,14 +19,15 @@ fn get_smallest_repeating_substring_length(barcode: String) -> usize {
 
         let mut is_valid = true;
         for c in barcode.bytes() {
-            if substr[i] == WILDCARD {
-                substr[i] = c;
-            }
-
-            if c != WILDCARD && c != substr[i] {
-                is_valid = false;
-                break;
-            }
+            match (substr[i], c) {
+                (_, WILDCARD) => (),
+                (WILDCARD, c) => substr[i] = c,
+                (expected_c, c) if expected_c == c => (),
+                _ => {
+                    is_valid = false;
+                    break;
+                }
+            };
 
             i += 1;
             i %= length;
