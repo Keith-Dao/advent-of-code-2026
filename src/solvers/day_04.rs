@@ -3,6 +3,9 @@
 use super::Result;
 use std::io::BufRead;
 
+/// The wildcard symbol.
+const WILDCARD: u8 = b'?';
+
 /// Gets the smallest repeating substring length.
 fn get_smallest_repeating_substring_length(barcode: String) -> usize {
     for length in 1..barcode.len() {
@@ -16,11 +19,11 @@ fn get_smallest_repeating_substring_length(barcode: String) -> usize {
 
         let mut is_valid = true;
         for c in barcode.bytes() {
-            if substr[i] == b'?' {
+            if substr[i] == WILDCARD {
                 substr[i] = c;
             }
 
-            if c != b'?' && c != substr[i] {
+            if c != WILDCARD && c != substr[i] {
                 is_valid = false;
                 break;
             }
