@@ -3,6 +3,40 @@
 use super::Result;
 use std::io::BufRead;
 
+/// Gets the smallest repeating substring length.
+fn get_smallest_repeating_substring_length(barcode: String) -> usize {
+    for length in 1..barcode.len() {
+        let mut substr = barcode
+            .as_bytes()
+            .iter()
+            .take(length)
+            .copied()
+            .collect::<Vec<_>>();
+        let mut i = 0;
+
+        let mut is_valid = true;
+        for c in barcode.bytes() {
+            if substr[i] == b'?' {
+                substr[i] = c;
+            }
+
+            if c != b'?' && c != substr[i] {
+                is_valid = false;
+                break;
+            }
+
+            i += 1;
+            i %= length;
+        }
+
+        if is_valid {
+            return length;
+        }
+    }
+
+    barcode.len()
+}
+
 /// Day 4 solver.
 pub struct Solver;
 
@@ -19,84 +53,24 @@ impl super::Solver for Solver {
                 continue;
             }
 
-            let mut cost = line.len();
-            for length in 1..line.len() {
-                let mut substr = line
-                    .as_bytes()
-                    .iter()
-                    .take(length)
-                    .copied()
-                    .collect::<Vec<_>>();
-                let mut i = 0;
-                let mut is_valid = true;
-                for c in line.bytes() {
-                    if substr[i] == b'?' {
-                        substr[i] = c;
-                    }
-
-                    if c != b'?' && c != substr[i] {
-                        is_valid = false;
-                        break;
-                    }
-
-                    i += 1;
-                    i %= length;
-                }
-
-                if is_valid {
-                    cost = length;
-                    break;
-                }
-            }
-
-            result += cost;
+            result += get_smallest_repeating_substring_length(line);
         }
 
         Ok(result as _)
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut full = String::new();
+        let mut barcode = String::new();
         for line in reader.lines() {
             let line = line?;
             if line.is_empty() {
                 continue;
             }
 
-            full.push_str(&line);
+            barcode.push_str(&line);
         }
 
-        let mut result = 0;
-        for length in 1..full.len() {
-            let mut substr = full
-                .as_bytes()
-                .iter()
-                .take(length)
-                .copied()
-                .collect::<Vec<_>>();
-            let mut i = 0;
-            let mut is_valid = true;
-            for c in full.bytes() {
-                if substr[i] == b'?' {
-                    substr[i] = c;
-                }
-
-                if c != b'?' && c != substr[i] {
-                    is_valid = false;
-                    break;
-                }
-
-                i += 1;
-                i %= length;
-            }
-
-            if is_valid {
-                result = length;
-                break;
-            }
-        }
-
-        Ok(result as _)
+        Ok(get_smallest_repeating_substring_length(barcode) as _)
     }
 }
 
