@@ -201,7 +201,8 @@ impl super::Solver for Solver {
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
         let buttons = get_buttons(reader)?;
 
-        let mut seen = BitSet::<1_000>::new();
+        const MAX_VALUE: usize = 1_000;
+        let mut seen = BitSet::<MAX_VALUE>::new();
         dfs_part_1(&mut seen, &buttons, 0, 3);
 
         Ok(seen.into_iter().sum::<usize>() as _)
@@ -210,7 +211,8 @@ impl super::Solver for Solver {
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
         let buttons = get_buttons(reader)?;
 
-        let mut seen = BitSet::<10_000>::new();
+        const MAX_VALUE: usize = 10_000;
+        let mut seen = BitSet::<MAX_VALUE>::new();
         dfs_part_2(&mut seen, &buttons, 0);
 
         Ok(seen.into_iter().sum::<usize>() as _)
