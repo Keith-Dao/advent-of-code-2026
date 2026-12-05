@@ -113,24 +113,27 @@ fn apply_button(button: &Button, current: i32) -> i32 {
 /// A bit set.
 struct BitSet<const N: usize> {
     is_set: [bool; N],
+    values: Vec<usize>,
 }
 
 impl<const N: usize> BitSet<N> {
     /// Creates a new bit set.
     fn new() -> Self {
-        Self { is_set: [false; N] }
-    }
-
-    /// Gets the length of the bit set.
-    fn len(&self) -> usize {
-        N
+        Self {
+            is_set: [false; N],
+            values: Vec::with_capacity(N),
+        }
     }
 
     /// Inserts a value into the bit set and returns whether it had been inserted before.
     fn insert(&mut self, x: usize) -> bool {
-        let result = !self.is_set[x];
-        self.is_set[x] = true;
-        result
+        let is_new = !self.contains(&x);
+        if is_new {
+            self.values.push(x);
+            self.is_set[x] = true;
+        }
+
+        is_new
     }
 
     /// Checks if the value has been inserted.
@@ -188,7 +191,7 @@ impl super::Solver for Solver {
         let mut seen = BitSet::<1_000>::new();
         dfs_part_1(&mut seen, &buttons, 0, 3);
 
-        Ok((0..seen.len()).filter(|i| seen.contains(i)).sum::<usize>() as _)
+        Ok(seen.values.into_iter().sum::<usize>() as _)
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
@@ -197,7 +200,7 @@ impl super::Solver for Solver {
         let mut seen = BitSet::<10_000>::new();
         dfs_part_2(&mut seen, &buttons, 0);
 
-        Ok((0..seen.len()).filter(|i| seen.contains(i)).sum::<usize>() as _)
+        Ok(seen.values.into_iter().sum::<usize>() as _)
     }
 }
 
