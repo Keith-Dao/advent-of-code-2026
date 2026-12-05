@@ -113,7 +113,10 @@ fn apply_button(button: &Button, current: i32) -> i32 {
 
 /// A bit set.
 struct BitSet<const N: usize> {
+    /// Boolean array tracking whether a number has been inserted.
     is_set: [bool; N],
+
+    /// The values that have been inserted.
     values: Vec<usize>,
 }
 
