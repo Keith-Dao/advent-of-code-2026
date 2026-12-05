@@ -69,51 +69,40 @@ fn get_buttons<R: BufRead>(reader: &mut R) -> InputFileResult<Vec<Button>> {
 
 /// Apply the button operation to the current value.
 fn apply_button(button: &Button, current: i32) -> i32 {
-    match button {
-        Button::Octal => format!("{:o}", current)
-            .parse::<i32>()
-            .expect("Octal is valid"),
-        Button::Backspace => {
-            let mut next_digits = current.to_string().into_bytes();
-            next_digits.pop();
-            if next_digits.is_empty() {
-                0
-            } else {
-                String::from_utf8(next_digits)
-                    .expect("Valid utf8")
-                    .parse::<i32>()
-                    .unwrap()
+    match *button {
+        Button::Octal => {
+            let mut mask = 1;
+            let mut result = 0;
+            let mut current = current;
+
+            while current > 0 {
+                result += mask * (current % 8);
+                current /= 8;
+                mask *= 10;
             }
+
+            result
         }
+        Button::Backspace => current / 10,
         Button::Multiply(x) => current * x,
         Button::Divide(x) => current / x,
-        Button::Replace(x, y) => {
-            let x = x.to_string().as_bytes()[0];
-            let y = y.to_string().as_bytes()[0];
-            let mut next_digits = current.to_string().into_bytes();
-            for digit in next_digits.iter_mut() {
-                if *digit == x {
-                    *digit = y;
-                }
-            }
-            String::from_utf8(next_digits)
-                .expect("Valid utf8")
-                .parse::<i32>()
-                .unwrap()
-        }
-        Button::Append(x) => {
-            if current == 0 {
-                *x
-            } else {
-                let mut next_digits = current.to_string().into_bytes();
-                next_digits.extend(x.to_string().as_bytes());
+        Button::Replace(initial, replacement) => {
+            let mut mask = 1;
+            let mut result = 0;
+            let mut current = current;
 
-                String::from_utf8(next_digits)
-                    .expect("Valid utf8")
-                    .parse::<i32>()
-                    .unwrap()
+            while current > 0 {
+                let digit = current % 10;
+                current /= 10;
+
+                let digit = if digit == initial { replacement } else { digit };
+                result += digit * mask;
+                mask *= 10;
             }
+
+            result
         }
+        Button::Append(x) => current * 10 + x,
     }
 }
 
