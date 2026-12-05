@@ -3,6 +3,7 @@
 use super::{InputFileError, InputFileResult, Result};
 use std::io::BufRead;
 use std::result;
+use std::vec;
 
 /// The button options.
 enum Button {
@@ -142,6 +143,15 @@ impl<const N: usize> BitSet<N> {
     }
 }
 
+impl<const N: usize> IntoIterator for BitSet<N> {
+    type Item = usize;
+    type IntoIter = vec::IntoIter<Self::Item>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.values.into_iter()
+    }
+}
+
 /// DFS for part 1.
 fn dfs_part_1<const N: usize>(
     seen: &mut BitSet<N>,
@@ -191,7 +201,7 @@ impl super::Solver for Solver {
         let mut seen = BitSet::<1_000>::new();
         dfs_part_1(&mut seen, &buttons, 0, 3);
 
-        Ok(seen.values.into_iter().sum::<usize>() as _)
+        Ok(seen.into_iter().sum::<usize>() as _)
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
@@ -200,7 +210,7 @@ impl super::Solver for Solver {
         let mut seen = BitSet::<10_000>::new();
         dfs_part_2(&mut seen, &buttons, 0);
 
-        Ok(seen.values.into_iter().sum::<usize>() as _)
+        Ok(seen.into_iter().sum::<usize>() as _)
     }
 }
 
