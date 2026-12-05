@@ -17,27 +17,38 @@ enum Button {
 impl TryFrom<&str> for Button {
     type Error = InputFileError;
 
+    /// Try convert a button string to its respective [`Button`].
+    ///
+    /// It is assumed that all number values are single digit.
     fn try_from(value: &str) -> InputFileResult<Self> {
-        match &value[1..value.len() - 1] {
-            "oct" => Ok(Self::Octal),
-            "bksp" => Ok(Self::Backspace),
-            c if c.as_bytes()[0] == b'*' => {
-                let value = c[1..].parse()?;
-                Ok(Self::Multiply(value))
+        match value.as_bytes() {
+            b"[oct]" => Ok(Self::Octal),
+            b"[bksp]" => Ok(Self::Backspace),
+            [b'[', b'*', x, b']'] => {
+                assert!(x.is_ascii_digit());
+                let x = (x - b'0') as _;
+                Ok(Self::Multiply(x))
             }
-            c if c.as_bytes()[0] == b'/' => {
-                let value = c[1..].parse()?;
-                Ok(Self::Divide(value))
+            [b'[', b'/', x, b']'] => {
+                assert!(x.is_ascii_digit());
+                let x = (x - b'0') as _;
+                Ok(Self::Divide(x))
             }
-            c if c.as_bytes().len() >= 3 && c.as_bytes()[1..3] == [b'-', b'>'] => {
-                let initial_value = c[..1].parse()?;
-                let replace_value = c[3..].parse()?;
-                Ok(Self::Replace(initial_value, replace_value))
+            [b'[', x, b'-', b'>', y, b']'] => {
+                assert!(x.is_ascii_digit());
+                assert!(y.is_ascii_digit());
+                let x = (x - b'0') as _;
+                let y = (y - b'0') as _;
+                Ok(Self::Replace(x, y))
             }
-            c => {
-                let value = c.parse()?;
-                Ok(Self::Append(value))
+            [b'[', x, b']'] => {
+                assert!(x.is_ascii_digit());
+                let x = (x - b'0') as _;
+                Ok(Self::Append(x))
             }
+            _ => Err(format!("Unexpected button input: {}", value)
+                .as_str()
+                .into()),
         }
     }
 }
