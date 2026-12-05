@@ -2,6 +2,7 @@
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
+use std::num;
 use std::path::Path;
 
 mod day_01;
@@ -24,13 +25,23 @@ pub enum Error {
     InvalidDay(u8),
 
     /// IO errors with the input file.
-    InputFileError(std::io::Error),
+    InputFileError(io::Error),
+
+    /// Integer parsing errors.
+    IntParseError(num::ParseIntError),
 }
 
 impl From<io::Error> for Error {
     /// Converts `std::io` errors to an `Error::InputFileError`.
     fn from(error: io::Error) -> Self {
         Self::InputFileError(error)
+    }
+}
+
+impl From<num::ParseIntError> for Error {
+    /// Converts `num::ParseIntError` to an `Error::IntParseError`.
+    fn from(error: num::ParseIntError) -> Self {
+        Self::IntParseError(error)
     }
 }
 
