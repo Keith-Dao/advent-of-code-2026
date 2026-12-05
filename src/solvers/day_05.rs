@@ -29,25 +29,20 @@ impl TryFrom<&str> for Button {
         match value.as_bytes() {
             b"[oct]" => Ok(Self::Octal),
             b"[bksp]" => Ok(Self::Backspace),
-            [b'[', b'*', x, b']'] => {
-                assert!(x.is_ascii_digit());
+            [b'[', b'*', x, b']'] if x.is_ascii_digit() => {
                 let x = (x - b'0') as _;
                 Ok(Self::Multiply(x))
             }
-            [b'[', b'/', x, b']'] => {
-                assert!(x.is_ascii_digit());
+            [b'[', b'/', x, b']'] if x.is_ascii_digit() => {
                 let x = (x - b'0') as _;
                 Ok(Self::Divide(x))
             }
-            [b'[', x, b'-', b'>', y, b']'] => {
-                assert!(x.is_ascii_digit());
-                assert!(y.is_ascii_digit());
+            [b'[', x, b'-', b'>', y, b']'] if x.is_ascii_digit() && y.is_ascii_digit() => {
                 let x = (x - b'0') as _;
                 let y = (y - b'0') as _;
                 Ok(Self::Replace(x, y))
             }
-            [b'[', x, b']'] => {
-                assert!(x.is_ascii_digit());
+            [b'[', x, b']'] if x.is_ascii_digit() => {
                 let x = (x - b'0') as _;
                 Ok(Self::Append(x))
             }
