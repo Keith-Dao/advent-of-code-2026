@@ -25,6 +25,10 @@ impl Trees {
 }
 
 /// Extract the tree locations into a set and the get the input's row length.
+///
+/// Errors:
+///
+/// IO errors from line reads.
 fn extract_trees<R: BufRead>(reader: &mut R) -> InputFileResult<Trees> {
     let mut trees = Trees::new();
     for (row, line) in reader.lines().enumerate() {
