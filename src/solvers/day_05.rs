@@ -4,6 +4,64 @@ use super::{InputFileError, Result};
 use std::collections::HashSet;
 use std::io::BufRead;
 
+/// Apply the button operation to the current value.
+fn apply_button(button: &str, current: i32) -> i32 {
+    match button {
+        "oct" => format!("{:o}", current)
+            .parse::<i32>()
+            .expect("Octal is valid"),
+        "bksp" => {
+            let mut next_digits = current.to_string().into_bytes();
+            next_digits.pop();
+            if next_digits.is_empty() {
+                0
+            } else {
+                String::from_utf8(next_digits)
+                    .expect("Valid utf8")
+                    .parse::<i32>()
+                    .unwrap()
+            }
+        }
+        b if b.starts_with('*') => current * b[1..].parse::<i32>().unwrap(),
+        b if b.starts_with('/') => current / b[1..].parse::<i32>().unwrap(),
+        b if b.contains("->") => {
+            let nums = b
+                .split("->")
+                .map(|x| {
+                    assert!(x.len() == 1);
+                    x.as_bytes()[0]
+                })
+                .collect::<Vec<_>>();
+            assert!(nums.len() == 2);
+            let mut next_digits = current.to_string().into_bytes();
+            for x in next_digits.iter_mut() {
+                if *x == nums[0] {
+                    *x = nums[1];
+                }
+            }
+            String::from_utf8(next_digits)
+                .expect("Valid utf8")
+                .parse::<i32>()
+                .unwrap()
+        }
+        b => {
+            let x = b.parse::<i32>().unwrap();
+            if current == 0 {
+                x
+            } else {
+                let mut next_digits = current.to_string().into_bytes();
+                next_digits.extend(x.to_string().as_bytes());
+
+                String::from_utf8(next_digits)
+                    .expect("Valid utf8")
+                    .parse::<i32>()
+                    .unwrap()
+            }
+        }
+    }
+}
+
+/// DFS for part 1.
 fn dfs_part_1(seen: &mut HashSet<i32>, buttons: &[String], current: i32, turns_remaining: usize) {
     seen.insert(current);
     if turns_remaining == 0 {
@@ -11,123 +69,20 @@ fn dfs_part_1(seen: &mut HashSet<i32>, buttons: &[String], current: i32, turns_r
     }
 
     for button in buttons {
-        let next_value = match button.as_str() {
-            "oct" => format!("{:o}", current)
-                .parse::<i32>()
-                .expect("Octal is valid"),
-            "bksp" => {
-                let mut next_digits = current.to_string().into_bytes();
-                next_digits.pop();
-                if next_digits.is_empty() {
-                    0
-                } else {
-                    String::from_utf8(next_digits)
-                        .expect("Valid utf8")
-                        .parse::<i32>()
-                        .unwrap()
-                }
-            }
-            b if b.starts_with('*') => current * b[1..].parse::<i32>().unwrap(),
-            b if b.starts_with('/') => current / b[1..].parse::<i32>().unwrap(),
-            b if b.contains("->") => {
-                let nums = b
-                    .split("->")
-                    .map(|x| {
-                        assert!(x.len() == 1);
-                        x.as_bytes()[0]
-                    })
-                    .collect::<Vec<_>>();
-                assert!(nums.len() == 2);
-                let mut next_digits = current.to_string().into_bytes();
-                for x in next_digits.iter_mut() {
-                    if *x == nums[0] {
-                        *x = nums[1];
-                    }
-                }
-                String::from_utf8(next_digits)
-                    .expect("Valid utf8")
-                    .parse::<i32>()
-                    .unwrap()
-            }
-            b => {
-                let x = b.parse::<i32>().unwrap();
-                if current == 0 {
-                    x
-                } else {
-                    let mut next_digits = current.to_string().into_bytes();
-                    next_digits.extend(x.to_string().as_bytes());
+        let next_value = apply_button(button, current);
 
-                    String::from_utf8(next_digits)
-                        .expect("Valid utf8")
-                        .parse::<i32>()
-                        .unwrap()
-                }
-            }
-        };
         dfs_part_1(seen, buttons, next_value, turns_remaining - 1);
     }
 }
 
+/// DFS for part 2.
 fn dfs_part_2(seen: &mut HashSet<i32>, buttons: &[String], current: i32) {
     if !seen.insert(current) {
         return;
     }
 
     for button in buttons {
-        let next_value = match button.as_str() {
-            "oct" => format!("{:o}", current)
-                .parse::<i32>()
-                .expect("Octal is valid"),
-            "bksp" => {
-                let mut next_digits = current.to_string().into_bytes();
-                next_digits.pop();
-                if next_digits.is_empty() {
-                    0
-                } else {
-                    String::from_utf8(next_digits)
-                        .expect("Valid utf8")
-                        .parse::<i32>()
-                        .unwrap()
-                }
-            }
-            b if b.starts_with('*') => current * b[1..].parse::<i32>().unwrap(),
-            b if b.starts_with('/') => current / b[1..].parse::<i32>().unwrap(),
-            b if b.contains("->") => {
-                let nums = b
-                    .split("->")
-                    .map(|x| {
-                        assert!(x.len() == 1);
-                        x.as_bytes()[0]
-                    })
-                    .collect::<Vec<_>>();
-                assert!(nums.len() == 2);
-                let mut next_digits = current.to_string().into_bytes();
-                for x in next_digits.iter_mut() {
-                    if *x == nums[0] {
-                        *x = nums[1];
-                    }
-                }
-                String::from_utf8(next_digits)
-                    .expect("Valid utf8")
-                    .parse::<i32>()
-                    .unwrap()
-            }
-            b => {
-                let x = b.parse::<i32>().unwrap();
-                if current == 0 {
-                    x
-                } else {
-                    let mut next_digits = current.to_string().into_bytes();
-                    next_digits.extend(x.to_string().as_bytes());
-
-                    String::from_utf8(next_digits)
-                        .expect("Valid utf8")
-                        .parse::<i32>()
-                        .unwrap()
-                }
-            }
-        };
-
+        let next_value = apply_button(button, current);
         if next_value > 9_999 {
             continue;
         }
