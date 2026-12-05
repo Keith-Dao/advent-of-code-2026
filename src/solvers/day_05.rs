@@ -117,7 +117,7 @@ struct BitSet<const N: usize> {
     is_set: [bool; N],
 
     /// The values that have been inserted.
-    values: Vec<usize>,
+    values: Vec<i32>,
 }
 
 impl<const N: usize> BitSet<N> {
@@ -130,24 +130,24 @@ impl<const N: usize> BitSet<N> {
     }
 
     /// Inserts a value into the bit set and returns whether it had been inserted before.
-    fn insert(&mut self, x: usize) -> bool {
+    fn insert(&mut self, x: i32) -> bool {
         let is_new = !self.contains(&x);
         if is_new {
             self.values.push(x);
-            self.is_set[x] = true;
+            self.is_set[x as usize] = true;
         }
 
         is_new
     }
 
     /// Checks if the value has been inserted.
-    fn contains(&self, x: &usize) -> bool {
-        self.is_set[*x]
+    fn contains(&self, x: &i32) -> bool {
+        self.is_set[*x as usize]
     }
 }
 
 impl<const N: usize> IntoIterator for BitSet<N> {
-    type Item = usize;
+    type Item = i32;
     type IntoIter = vec::IntoIter<Self::Item>;
 
     fn into_iter(self) -> Self::IntoIter {
@@ -162,7 +162,7 @@ fn dfs_part_1<const N: usize>(
     current: i32,
     turns_remaining: usize,
 ) {
-    seen.insert(current as _);
+    seen.insert(current);
     if turns_remaining == 0 {
         return;
     }
@@ -176,7 +176,7 @@ fn dfs_part_1<const N: usize>(
 
 /// DFS for part 2.
 fn dfs_part_2<const N: usize>(seen: &mut BitSet<N>, buttons: &[Button], current: i32) {
-    if !seen.insert(current as _) {
+    if !seen.insert(current) {
         return;
     }
 
@@ -205,7 +205,7 @@ impl super::Solver for Solver {
         let mut seen = BitSet::<MAX_VALUE>::new();
         dfs_part_1(&mut seen, &buttons, 0, 3);
 
-        Ok(seen.into_iter().sum::<usize>() as _)
+        Ok(seen.into_iter().sum())
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
@@ -215,7 +215,7 @@ impl super::Solver for Solver {
         let mut seen = BitSet::<MAX_VALUE>::new();
         dfs_part_2(&mut seen, &buttons, 0);
 
-        Ok(seen.into_iter().sum::<usize>() as _)
+        Ok(seen.into_iter().sum())
     }
 }
 
