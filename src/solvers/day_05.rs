@@ -1,16 +1,68 @@
 //! The day 5 solver.
 
-use super::{InputFileError, Result};
+use super::{InputFileError, InputFileResult, Result};
 use std::collections::HashSet;
 use std::io::BufRead;
 
+/// The button options.
+enum Button {
+    Append(i32),
+    Multiply(i32),
+    Divide(i32),
+    Replace(i32, i32),
+    Octal,
+    Backspace,
+}
+
+impl TryFrom<&str> for Button {
+    type Error = InputFileError;
+
+    fn try_from(value: &str) -> InputFileResult<Self> {
+        match &value[1..value.len() - 1] {
+            "oct" => Ok(Self::Octal),
+            "bksp" => Ok(Self::Backspace),
+            c if c.as_bytes()[0] == b'*' => {
+                let value = c[1..].parse()?;
+                Ok(Self::Multiply(value))
+            }
+            c if c.as_bytes()[0] == b'/' => {
+                let value = c[1..].parse()?;
+                Ok(Self::Divide(value))
+            }
+            c if c.as_bytes().len() >= 3 && c.as_bytes()[1..3] == [b'-', b'>'] => {
+                let initial_value = c[..1].parse()?;
+                let replace_value = c[3..].parse()?;
+                Ok(Self::Replace(initial_value, replace_value))
+            }
+            c => {
+                let value = c.parse()?;
+                Ok(Self::Append(value))
+            }
+        }
+    }
+}
+
+/// Parses the buttons from the input.
+fn get_buttons<R: BufRead>(reader: &mut R) -> InputFileResult<Vec<Button>> {
+    reader
+        .lines()
+        .map_while(std::result::Result::ok)
+        .filter(|line| !line.is_empty())
+        .flat_map(|line| {
+            line.split_whitespace()
+                .map(|button| button.try_into())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 /// Apply the button operation to the current value.
-fn apply_button(button: &str, current: i32) -> i32 {
+fn apply_button(button: &Button, current: i32) -> i32 {
     match button {
-        "oct" => format!("{:o}", current)
+        Button::Octal => format!("{:o}", current)
             .parse::<i32>()
             .expect("Octal is valid"),
-        "bksp" => {
+        Button::Backspace => {
             let mut next_digits = current.to_string().into_bytes();
             next_digits.pop();
             if next_digits.is_empty() {
@@ -22,21 +74,15 @@ fn apply_button(button: &str, current: i32) -> i32 {
                     .unwrap()
             }
         }
-        b if b.starts_with('*') => current * b[1..].parse::<i32>().unwrap(),
-        b if b.starts_with('/') => current / b[1..].parse::<i32>().unwrap(),
-        b if b.contains("->") => {
-            let nums = b
-                .split("->")
-                .map(|x| {
-                    assert!(x.len() == 1);
-                    x.as_bytes()[0]
-                })
-                .collect::<Vec<_>>();
-            assert!(nums.len() == 2);
+        Button::Multiply(x) => current * x,
+        Button::Divide(x) => current / x,
+        Button::Replace(x, y) => {
+            let x = x.to_string().as_bytes()[0];
+            let y = y.to_string().as_bytes()[0];
             let mut next_digits = current.to_string().into_bytes();
-            for x in next_digits.iter_mut() {
-                if *x == nums[0] {
-                    *x = nums[1];
+            for digit in next_digits.iter_mut() {
+                if *digit == x {
+                    *digit = y;
                 }
             }
             String::from_utf8(next_digits)
@@ -44,10 +90,9 @@ fn apply_button(button: &str, current: i32) -> i32 {
                 .parse::<i32>()
                 .unwrap()
         }
-        b => {
-            let x = b.parse::<i32>().unwrap();
+        Button::Append(x) => {
             if current == 0 {
-                x
+                *x
             } else {
                 let mut next_digits = current.to_string().into_bytes();
                 next_digits.extend(x.to_string().as_bytes());
@@ -62,7 +107,7 @@ fn apply_button(button: &str, current: i32) -> i32 {
 }
 
 /// DFS for part 1.
-fn dfs_part_1(seen: &mut HashSet<i32>, buttons: &[String], current: i32, turns_remaining: usize) {
+fn dfs_part_1(seen: &mut HashSet<i32>, buttons: &[Button], current: i32, turns_remaining: usize) {
     seen.insert(current);
     if turns_remaining == 0 {
         return;
@@ -76,7 +121,7 @@ fn dfs_part_1(seen: &mut HashSet<i32>, buttons: &[String], current: i32, turns_r
 }
 
 /// DFS for part 2.
-fn dfs_part_2(seen: &mut HashSet<i32>, buttons: &[String], current: i32) {
+fn dfs_part_2(seen: &mut HashSet<i32>, buttons: &[Button], current: i32) {
     if !seen.insert(current) {
         return;
     }
@@ -100,20 +145,7 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut buttons = Vec::new();
-
-        for line in reader.lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            buttons = line
-                .split(" ")
-                .map(|x| x[1..x.len() - 1].to_string())
-                .collect::<Vec<_>>();
-            break;
-        }
+        let buttons = get_buttons(reader)?;
 
         let mut values = HashSet::<i32>::new();
         dfs_part_1(&mut values, &buttons, 0, 3);
@@ -122,21 +154,7 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let mut buttons = Vec::new();
-
-        for line in reader.lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            buttons = line
-                .split(" ")
-                .map(|x| x[1..x.len() - 1].to_string())
-                .collect::<Vec<_>>();
-            break;
-        }
-
+        let buttons = get_buttons(reader)?;
         let mut values = HashSet::<i32>::new();
         dfs_part_2(&mut values, &buttons, 0);
 
