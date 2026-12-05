@@ -1,6 +1,6 @@
 //! The day 3 solver.
 
-use super::Result;
+use super::{InputFileResult, Result};
 use std::io::BufRead;
 
 /// The tree character in the input.
@@ -25,7 +25,7 @@ impl Trees {
 }
 
 /// Extract the tree locations into a set and the get the input's row length.
-fn extract_trees<R: BufRead>(reader: &mut R) -> Result<Trees> {
+fn extract_trees<R: BufRead>(reader: &mut R) -> InputFileResult<Trees> {
     let mut trees = Trees::new();
     for (row, line) in reader.lines().enumerate() {
         let line = line?;

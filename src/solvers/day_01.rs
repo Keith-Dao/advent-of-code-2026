@@ -1,6 +1,6 @@
 //! The day 1 solver.
 
-use super::Result;
+use super::{InputFileResult, Result};
 use std::collections::HashMap;
 use std::io::BufRead;
 
@@ -9,7 +9,7 @@ use std::io::BufRead;
 /// # Errors
 ///
 /// IO errors from line reads.
-fn get_id_frequencies<R: BufRead>(reader: &mut R) -> Result<HashMap<i32, i32>> {
+fn get_id_frequencies<R: BufRead>(reader: &mut R) -> InputFileResult<HashMap<i32, i32>> {
     let mut counter = HashMap::new();
     for line in reader.lines() {
         let line = line?;

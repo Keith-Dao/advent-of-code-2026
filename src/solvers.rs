@@ -2,8 +2,9 @@
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
-use std::num;
+use std::num::ParseIntError;
 use std::path::Path;
+use std::result;
 
 mod day_01;
 mod day_02;
@@ -18,35 +19,62 @@ mod day_10;
 mod day_11;
 mod day_12;
 
+/// Possible errors encountered when parsing inputs.
+#[derive(Debug)]
+pub enum InputFileError {
+    /// IO errors encountered when parsing.
+    IOError(io::Error),
+
+    /// Integer parsing errors.
+    IntParseError(ParseIntError),
+
+    /// Generic input file errors.
+    InvalidInput(String),
+}
+
+impl From<io::Error> for InputFileError {
+    /// Converts [`io::Error`] to an [`InputFileError::IOError`].
+    fn from(error: io::Error) -> Self {
+        InputFileError::IOError(error)
+    }
+}
+
+impl From<ParseIntError> for InputFileError {
+    /// Converts [`ParseIntError`] to an [`InputFileError::IntParseError`].
+    fn from(error: ParseIntError) -> Self {
+        InputFileError::IntParseError(error)
+    }
+}
+
+impl From<&str> for InputFileError {
+    /// Converts a generic error message to an [`InputFileError::InvalidInput`].
+    fn from(error_message: &str) -> Self {
+        InputFileError::InvalidInput(error_message.to_string())
+    }
+}
+
+/// The result type for input file parsing.
+pub type InputFileResult<T> = result::Result<T, InputFileError>;
+
 /// Possible errors encountered when running solvers.
 #[derive(Debug)]
 pub enum Error {
     /// The specified day does not exist or has not been implemented.
     InvalidDay(u8),
 
-    /// IO errors with the input file.
-    InputFileError(io::Error),
-
-    /// Integer parsing errors.
-    IntParseError(num::ParseIntError),
+    /// Input file errors.
+    InputFileError(InputFileError),
 }
 
-impl From<io::Error> for Error {
-    /// Converts `std::io` errors to an `Error::InputFileError`.
-    fn from(error: io::Error) -> Self {
-        Self::InputFileError(error)
-    }
-}
-
-impl From<num::ParseIntError> for Error {
-    /// Converts `num::ParseIntError` to an `Error::IntParseError`.
-    fn from(error: num::ParseIntError) -> Self {
-        Self::IntParseError(error)
+impl From<InputFileError> for Error {
+    /// Wraps [`InputFileError`] into a [`Error`].
+    fn from(error: InputFileError) -> Self {
+        Error::InputFileError(error)
     }
 }
 
 /// The result type for solvers.
-type Result<T> = std::result::Result<T, Error>;
+type Result<T> = result::Result<T, Error>;
 
 /// Base trait implemented by each day's solver.
 pub trait Solver {
@@ -70,11 +98,13 @@ pub fn full_solve<T: Solver>(input_dir: &Path) -> Result<()> {
 
     let input_path = input_dir.join(format!("day_{day:0>2}.txt"));
 
-    let file = File::open(&input_path)?;
+    let file = File::open(&input_path).map_err(InputFileError::from)?;
     let mut reader = BufReader::new(file);
     println!("Part 1: {}", T::part_1(&mut reader)?);
 
-    reader.seek(SeekFrom::Start(0))?;
+    reader
+        .seek(SeekFrom::Start(0))
+        .map_err(InputFileError::from)?;
     println!("Part 2: {}", T::part_2(&mut reader)?);
 
     Ok(())

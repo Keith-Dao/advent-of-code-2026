@@ -1,6 +1,6 @@
 //! The day 2 solver.
 
-use super::Result;
+use super::{InputFileError, Result};
 use std::io::BufRead;
 
 /// The waypoint cycle order.
@@ -62,7 +62,11 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let line = reader.lines().next().expect("Input has one line.")?;
+        let line = reader
+            .lines()
+            .next()
+            .expect("Input has one line.")
+            .map_err(InputFileError::from)?;
 
         let mut result = 0;
         let mut current = get_index('r');
@@ -76,7 +80,11 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
-        let line = reader.lines().next().expect("Input has one line.")?;
+        let line = reader
+            .lines()
+            .next()
+            .expect("Input has one line.")
+            .map_err(InputFileError::from)?;
 
         let mut seen_waypoints = 0usize;
         let mut result = 0;
