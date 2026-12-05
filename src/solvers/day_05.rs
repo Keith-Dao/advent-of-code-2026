@@ -2,8 +2,12 @@
 
 use super::{InputFileError, InputFileResult, Result};
 use std::io::BufRead;
+use std::mem;
 use std::result;
 use std::vec;
+
+/// The starting display value.
+const START_VALUE: i32 = 0;
 
 /// The button options.
 enum Button {
@@ -155,41 +159,6 @@ impl<const N: usize> IntoIterator for BitSet<N> {
     }
 }
 
-/// DFS for part 1.
-fn dfs_part_1<const N: usize>(
-    seen: &mut BitSet<N>,
-    buttons: &[Button],
-    current: i32,
-    turns_remaining: usize,
-) {
-    seen.insert(current);
-    if turns_remaining == 0 {
-        return;
-    }
-
-    for button in buttons {
-        let next_value = apply_button(button, current);
-
-        dfs_part_1(seen, buttons, next_value, turns_remaining - 1);
-    }
-}
-
-/// DFS for part 2.
-fn dfs_part_2<const N: usize>(seen: &mut BitSet<N>, buttons: &[Button], current: i32) {
-    if !seen.insert(current) {
-        return;
-    }
-
-    for button in buttons {
-        let next_value = apply_button(button, current);
-        if next_value > 9_999 {
-            continue;
-        }
-
-        dfs_part_2(seen, buttons, next_value);
-    }
-}
-
 /// Day 5 solver.
 pub struct Solver;
 
@@ -203,7 +172,26 @@ impl super::Solver for Solver {
 
         const MAX_VALUE: usize = 1_000;
         let mut seen = BitSet::<MAX_VALUE>::new();
-        dfs_part_1(&mut seen, &buttons, 0, 3);
+        let mut stack = Vec::with_capacity(MAX_VALUE);
+        let mut next_stack = Vec::with_capacity(MAX_VALUE);
+
+        seen.insert(START_VALUE);
+        stack.push(START_VALUE);
+
+        const MAX_BUTTON_PRESSES: usize = 3;
+        for _ in 0..MAX_BUTTON_PRESSES {
+            while let Some(x) = stack.pop() {
+                for button in &buttons {
+                    let next = apply_button(button, x);
+
+                    if seen.insert(next) {
+                        next_stack.push(next);
+                    }
+                }
+            }
+
+            mem::swap(&mut stack, &mut next_stack);
+        }
 
         Ok(seen.into_iter().sum())
     }
@@ -213,7 +201,29 @@ impl super::Solver for Solver {
 
         const MAX_VALUE: usize = 10_000;
         let mut seen = BitSet::<MAX_VALUE>::new();
-        dfs_part_2(&mut seen, &buttons, 0);
+        let mut stack = Vec::with_capacity(MAX_VALUE);
+        let mut next_stack = Vec::with_capacity(MAX_VALUE);
+
+        seen.insert(START_VALUE);
+        stack.push(START_VALUE);
+
+        while !stack.is_empty() {
+            while let Some(x) = stack.pop() {
+                for button in &buttons {
+                    let next = apply_button(button, x);
+
+                    if next >= MAX_VALUE as _ {
+                        continue;
+                    }
+
+                    if seen.insert(next) {
+                        next_stack.push(next);
+                    }
+                }
+            }
+
+            mem::swap(&mut stack, &mut next_stack);
+        }
 
         Ok(seen.into_iter().sum())
     }
