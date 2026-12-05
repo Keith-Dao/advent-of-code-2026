@@ -3,6 +3,7 @@
 use super::{InputFileError, InputFileResult, Result};
 use std::collections::HashSet;
 use std::io::BufRead;
+use std::result;
 
 /// The button options.
 enum Button {
@@ -54,10 +55,14 @@ impl TryFrom<&str> for Button {
 }
 
 /// Parses the buttons from the input.
+///
+/// Errors:
+///
+/// IO errors from line reads.
 fn get_buttons<R: BufRead>(reader: &mut R) -> InputFileResult<Vec<Button>> {
     reader
         .lines()
-        .map_while(std::result::Result::ok)
+        .map_while(result::Result::ok)
         .filter(|line| !line.is_empty())
         .flat_map(|line| {
             line.split_whitespace()
