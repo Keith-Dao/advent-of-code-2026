@@ -1,7 +1,6 @@
 //! The day 5 solver.
 
 use super::{InputFileError, InputFileResult, Result};
-use std::collections::HashSet;
 use std::io::BufRead;
 use std::result;
 
@@ -111,9 +110,43 @@ fn apply_button(button: &Button, current: i32) -> i32 {
     }
 }
 
+/// A bit set.
+struct BitSet<const N: usize> {
+    is_set: [bool; N],
+}
+
+impl<const N: usize> BitSet<N> {
+    /// Creates a new bit set.
+    fn new() -> Self {
+        Self { is_set: [false; N] }
+    }
+
+    /// Gets the length of the bit set.
+    fn len(&self) -> usize {
+        N
+    }
+
+    /// Inserts a value into the bit set and returns whether it had been inserted before.
+    fn insert(&mut self, x: usize) -> bool {
+        let result = !self.is_set[x];
+        self.is_set[x] = true;
+        result
+    }
+
+    /// Checks if the value has been inserted.
+    fn contains(&self, x: &usize) -> bool {
+        self.is_set[*x]
+    }
+}
+
 /// DFS for part 1.
-fn dfs_part_1(seen: &mut HashSet<i32>, buttons: &[Button], current: i32, turns_remaining: usize) {
-    seen.insert(current);
+fn dfs_part_1<const N: usize>(
+    seen: &mut BitSet<N>,
+    buttons: &[Button],
+    current: i32,
+    turns_remaining: usize,
+) {
+    seen.insert(current as _);
     if turns_remaining == 0 {
         return;
     }
@@ -126,8 +159,8 @@ fn dfs_part_1(seen: &mut HashSet<i32>, buttons: &[Button], current: i32, turns_r
 }
 
 /// DFS for part 2.
-fn dfs_part_2(seen: &mut HashSet<i32>, buttons: &[Button], current: i32) {
-    if !seen.insert(current) {
+fn dfs_part_2<const N: usize>(seen: &mut BitSet<N>, buttons: &[Button], current: i32) {
+    if !seen.insert(current as _) {
         return;
     }
 
@@ -152,18 +185,19 @@ impl super::Solver for Solver {
     fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
         let buttons = get_buttons(reader)?;
 
-        let mut values = HashSet::<i32>::new();
-        dfs_part_1(&mut values, &buttons, 0, 3);
+        let mut seen = BitSet::<1_000>::new();
+        dfs_part_1(&mut seen, &buttons, 0, 3);
 
-        Ok(values.into_iter().sum())
+        Ok((0..seen.len()).filter(|i| seen.contains(i)).sum::<usize>() as _)
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
         let buttons = get_buttons(reader)?;
-        let mut values = HashSet::<i32>::new();
-        dfs_part_2(&mut values, &buttons, 0);
 
-        Ok(values.into_iter().sum())
+        let mut seen = BitSet::<10_000>::new();
+        dfs_part_2(&mut seen, &buttons, 0);
+
+        Ok((0..seen.len()).filter(|i| seen.contains(i)).sum::<usize>() as _)
     }
 }
 
