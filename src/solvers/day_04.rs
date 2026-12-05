@@ -1,6 +1,6 @@
 //! The day 4 solver.
 
-use super::Result;
+use super::{InputFileError, Result};
 use std::io::BufRead;
 
 /// The wildcard symbol.
@@ -48,7 +48,7 @@ impl super::Solver for Solver {
         let mut result = 0;
         let mut pattern = vec![];
         for line in reader.lines() {
-            let line = line?;
+            let line = line.map_err(InputFileError::from)?;
             if line.is_empty() {
                 continue;
             }
@@ -65,7 +65,7 @@ impl super::Solver for Solver {
     fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
         let mut barcode = String::new();
         for line in reader.lines() {
-            let line = line?;
+            let line = line.map_err(InputFileError::from)?;
             if line.is_empty() {
                 continue;
             }
