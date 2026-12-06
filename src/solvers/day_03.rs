@@ -76,7 +76,7 @@ impl super::Solver for Solver {
         3
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
         let mut trees = extract_trees(reader)?;
 
         let mut result = 0;
@@ -100,10 +100,10 @@ impl super::Solver for Solver {
             }
         }
 
-        Ok(result)
+        Ok(result.to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
         let mut trees = extract_trees(reader)?;
 
         let mut result = 0;
@@ -133,7 +133,7 @@ impl super::Solver for Solver {
             }
         }
 
-        Ok(result)
+        Ok(result.to_string())
     }
 }
 
@@ -156,7 +156,7 @@ mod tests {
             .....
             #...#
         "),
-        1
+        "1"
     )]
     #[case(
         dedent!("
@@ -166,9 +166,9 @@ mod tests {
             #####
             #####
         "),
-        30,
+        "30",
     )]
-    fn test_part_1(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_1(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
@@ -184,7 +184,7 @@ mod tests {
             .....
             #...#
         "),
-        1,
+        "1",
     )]
     #[case(
         dedent!("
@@ -194,7 +194,7 @@ mod tests {
             #....
             ...#.
         "),
-        1,
+        "1",
     )]
     #[case(
         dedent!("
@@ -206,7 +206,7 @@ mod tests {
             .......
             ..#....
         "),
-        1,
+        "1",
     )]
     #[case(
         dedent!("
@@ -218,9 +218,9 @@ mod tests {
             #######
             #######
         "),
-        196,
+        "196",
     )]
-    fn test_part_2(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_2(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_2(&mut reader).expect("Solver should not fail.");

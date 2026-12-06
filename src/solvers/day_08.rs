@@ -13,11 +13,11 @@ impl super::Solver for Solver {
         8
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
         todo!();
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
         todo!();
     }
 }

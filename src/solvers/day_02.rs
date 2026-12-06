@@ -61,7 +61,7 @@ impl super::Solver for Solver {
         2
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
         let line = reader
             .lines()
             .next()
@@ -76,10 +76,10 @@ impl super::Solver for Solver {
             current = target;
         }
 
-        Ok(result as _)
+        Ok(result.to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
         let line = reader
             .lines()
             .next()
@@ -110,7 +110,7 @@ impl super::Solver for Solver {
             current = target;
         }
 
-        Ok(result as _)
+        Ok(result.to_string())
     }
 }
 
@@ -124,11 +124,11 @@ mod tests {
     use super::*;
 
     #[rstest]
-    #[case("obbvb", 16)]
-    #[case("roygbv", 11)]
-    #[case("vbgyor", 30)]
-    #[case("vvvvvv", 35)]
-    fn test_part_1(#[case] input: &str, #[case] expected: i32) {
+    #[case("obbvb", "16")]
+    #[case("roygbv", "11")]
+    #[case("vbgyor", "30")]
+    #[case("vvvvvv", "35")]
+    fn test_part_1(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
@@ -136,11 +136,11 @@ mod tests {
     }
 
     #[rstest]
-    #[case("rybryb", 32)]
-    #[case("vrvbvg", 33)]
-    #[case("groovyyoyo", 55)]
-    #[case("roygbvroygbvroygbv", 103)]
-    fn test_part_2(#[case] input: &str, #[case] expected: i32) {
+    #[case("rybryb", "32")]
+    #[case("vrvbvg", "33")]
+    #[case("groovyyoyo", "55")]
+    #[case("roygbvroygbvroygbv", "103")]
+    fn test_part_2(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_2(&mut reader).expect("Solver should not fail.");
