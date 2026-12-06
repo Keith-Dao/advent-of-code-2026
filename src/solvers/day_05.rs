@@ -162,7 +162,7 @@ impl super::Solver for Solver {
         5
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
         let buttons = get_buttons(reader)?;
 
         const MAX_VALUE: usize = 1_000;
@@ -188,10 +188,10 @@ impl super::Solver for Solver {
             mem::swap(&mut stack, &mut next_stack);
         }
 
-        Ok(seen.into_iter().sum())
+        Ok(seen.into_iter().sum::<i32>().to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
         let buttons = get_buttons(reader)?;
 
         const MAX_VALUE: usize = 10_000;
@@ -220,7 +220,7 @@ impl super::Solver for Solver {
             mem::swap(&mut stack, &mut next_stack);
         }
 
-        Ok(seen.into_iter().sum())
+        Ok(seen.into_iter().sum::<i32>().to_string())
     }
 }
 
@@ -239,9 +239,9 @@ mod tests {
         dedent!("
             [9] [*9] [/2] [1->9] [oct] [bksp]
         "),
-        4268
+        "4268"
     )]
-    fn test_part_1(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_1(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
@@ -253,9 +253,9 @@ mod tests {
         dedent!("
             [9] [*9] [/2] [1->9] [oct] [bksp]
         "),
-        35332647,
+        "35332647",
     )]
-    fn test_part_2(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_2(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_2(&mut reader).expect("Solver should not fail.");

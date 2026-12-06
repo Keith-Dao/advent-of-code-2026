@@ -44,7 +44,7 @@ impl super::Solver for Solver {
         4
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
         let mut result = 0;
         let mut pattern = vec![];
         for line in reader.lines() {
@@ -59,10 +59,10 @@ impl super::Solver for Solver {
             result += get_smallest_repeating_pattern_length(&line, &mut pattern);
         }
 
-        Ok(result as _)
+        Ok(result.to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
         let mut barcode = String::new();
         for line in reader.lines() {
             let line = line.map_err(InputFileError::from)?;
@@ -74,7 +74,7 @@ impl super::Solver for Solver {
         }
 
         let mut pattern = vec![WILDCARD; barcode.len()];
-        Ok(get_smallest_repeating_pattern_length(&barcode, &mut pattern) as _)
+        Ok(get_smallest_repeating_pattern_length(&barcode, &mut pattern).to_string())
     }
 }
 
@@ -98,9 +98,9 @@ mod tests {
             ??b?????
             ???
         "),
-        16
+        "16"
     )]
-    fn test_part_1(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_1(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
@@ -125,9 +125,9 @@ mod tests {
             ?????
             ?r??v?r
         "),
-        16,
+        "16",
     )]
-    fn test_part_2(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_2(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_2(&mut reader).expect("Solver should not fail.");

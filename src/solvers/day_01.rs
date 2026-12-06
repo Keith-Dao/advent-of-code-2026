@@ -66,7 +66,7 @@ impl super::Solver for Solver {
         1
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
         let counter = get_id_frequencies(reader)?;
 
         let mut candidates = [Candidate::min(); 3];
@@ -88,10 +88,11 @@ impl super::Solver for Solver {
         Ok(candidates
             .into_iter()
             .map(|candidate| candidate.id)
-            .product())
+            .product::<i32>()
+            .to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32> {
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
         let counter = get_id_frequencies(reader)?;
         let mut candidates = [Candidate::max(); 3];
 
@@ -112,7 +113,8 @@ impl super::Solver for Solver {
         Ok(candidates
             .into_iter()
             .map(|candidate| candidate.id)
-            .product())
+            .product::<i32>()
+            .to_string())
     }
 }
 
@@ -151,9 +153,9 @@ mod tests {
             43
             76
         "),
-        186276
+        "186276"
     )]
-    fn test_part_1(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_1(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
@@ -185,9 +187,9 @@ mod tests {
             43
             76
         "),
-        193050
+        "193050"
     )]
-    fn test_part_2(#[case] input: &str, #[case] expected: i32) {
+    fn test_part_2(#[case] input: &str, #[case] expected: &str) {
         let mut reader = io::Cursor::new(input);
 
         let result = Solver::part_2(&mut reader).expect("Solver should not fail.");

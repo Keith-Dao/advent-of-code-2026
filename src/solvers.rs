@@ -82,10 +82,10 @@ pub trait Solver {
     fn day() -> u8;
 
     /// Solves part 1 of the puzzle.
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<i32>;
+    fn part_1<R: BufRead>(reader: &mut R) -> Result<String>;
 
     /// Solves part 2 of the puzzle.
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<i32>;
+    fn part_2<R: BufRead>(reader: &mut R) -> Result<String>;
 }
 
 /// Runs both parts of a given solver and prints the results using the input file in `input_dir`.
