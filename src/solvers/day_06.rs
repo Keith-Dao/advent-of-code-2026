@@ -4,6 +4,9 @@ use super::{InputFileError, Result};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::BufRead;
 
+/// The node degrees for a corner.
+const CORNER_DEGREES: usize = 2;
+
 fn get_all_point_distances(graph: &HashMap<i32, Vec<i32>>, source: i32) -> HashMap<i32, i32> {
     let mut result = HashMap::with_capacity(graph.len());
     result.insert(source, 0);
@@ -55,10 +58,9 @@ impl super::Solver for Solver {
             }
         }
 
-        let min_count = dbg!(graph.values().map(|x| x.len()).min().unwrap());
         let mut queue = graph
             .iter()
-            .filter(|(_, next_nodes)| next_nodes.len() == min_count)
+            .filter(|(_, next_nodes)| next_nodes.len() == CORNER_DEGREES)
             .map(|(i, _)| i)
             .copied()
             .collect::<VecDeque<_>>();
@@ -108,7 +110,7 @@ impl super::Solver for Solver {
 
         let corners = graph
             .iter()
-            .filter(|(_, nodes)| nodes.len() == 2)
+            .filter(|(_, nodes)| nodes.len() == CORNER_DEGREES)
             .map(|(i, _)| *i)
             .collect::<Vec<_>>();
 
