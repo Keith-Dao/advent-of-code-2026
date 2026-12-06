@@ -4,7 +4,7 @@ use super::{InputFileError, Result};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::BufRead;
 
-fn get_all_point_distances(graph: &HashMap<i32, HashSet<i32>>, source: i32) -> HashMap<i32, i32> {
+fn get_all_point_distances(graph: &HashMap<i32, Vec<i32>>, source: i32) -> HashMap<i32, i32> {
     let mut result = HashMap::with_capacity(graph.len());
     result.insert(source, 0);
 
@@ -37,7 +37,7 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut graph = HashMap::<i32, HashSet<i32>>::new();
+        let mut graph = HashMap::<i32, Vec<i32>>::new();
 
         for line in reader.lines() {
             let line = line.map_err(InputFileError::from)?;
@@ -50,8 +50,8 @@ impl super::Solver for Solver {
 
             for child_node in tokens[1].split(",") {
                 let child_node = child_node.parse::<i32>().map_err(InputFileError::from)?;
-                graph.entry(node).or_default().insert(child_node);
-                graph.entry(child_node).or_default().insert(node);
+                graph.entry(node).or_default().push(child_node);
+                graph.entry(child_node).or_default().push(node);
             }
         }
 
@@ -85,7 +85,7 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut graph = HashMap::<i32, HashSet<i32>>::new();
+        let mut graph = HashMap::<i32, Vec<i32>>::new();
 
         for line in reader.lines() {
             let line = line.map_err(InputFileError::from)?;
@@ -98,8 +98,8 @@ impl super::Solver for Solver {
 
             for child_node in tokens[1].split(",") {
                 let child_node = child_node.parse::<i32>().map_err(InputFileError::from)?;
-                graph.entry(node).or_default().insert(child_node);
-                graph.entry(child_node).or_default().insert(node);
+                graph.entry(node).or_default().push(child_node);
+                graph.entry(child_node).or_default().push(node);
             }
         }
 
