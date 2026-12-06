@@ -1,11 +1,33 @@
 //! The day 6 solver.
 
-use super::{InputFileError, Result};
+use super::{InputFileResult, Result};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::BufRead;
 
 /// The node degrees for a corner.
 const CORNER_DEGREES: usize = 2;
+
+/// Make graph from the input.
+fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<HashMap<i32, Vec<i32>>> {
+    let mut graph = HashMap::<i32, Vec<i32>>::new();
+    for line in reader.lines() {
+        let line = line?;
+        if line.is_empty() {
+            continue;
+        }
+
+        let tokens = line.split("-").collect::<Vec<_>>();
+        let node = tokens[0].parse::<i32>()?;
+
+        for child_node in tokens[1].split(",") {
+            let child_node = child_node.parse::<i32>()?;
+            graph.entry(node).or_default().push(child_node);
+            graph.entry(child_node).or_default().push(node);
+        }
+    }
+
+    Ok(graph)
+}
 
 fn get_all_point_distances(graph: &HashMap<i32, Vec<i32>>, source: i32) -> HashMap<i32, i32> {
     let mut result = HashMap::with_capacity(graph.len());
@@ -40,23 +62,7 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut graph = HashMap::<i32, Vec<i32>>::new();
-
-        for line in reader.lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            let tokens = line.split("-").collect::<Vec<_>>();
-            let node = tokens[0].parse::<i32>().map_err(InputFileError::from)?;
-
-            for child_node in tokens[1].split(",") {
-                let child_node = child_node.parse::<i32>().map_err(InputFileError::from)?;
-                graph.entry(node).or_default().push(child_node);
-                graph.entry(child_node).or_default().push(node);
-            }
-        }
+        let graph = make_graph(reader)?;
 
         let mut queue = graph
             .iter()
@@ -87,23 +93,7 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut graph = HashMap::<i32, Vec<i32>>::new();
-
-        for line in reader.lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            let tokens = line.split("-").collect::<Vec<_>>();
-            let node = tokens[0].parse::<i32>().map_err(InputFileError::from)?;
-
-            for child_node in tokens[1].split(",") {
-                let child_node = child_node.parse::<i32>().map_err(InputFileError::from)?;
-                graph.entry(node).or_default().push(child_node);
-                graph.entry(child_node).or_default().push(node);
-            }
-        }
+        let graph = make_graph(reader)?;
 
         let num_points = graph.len();
         let side_length = num_points.isqrt();
