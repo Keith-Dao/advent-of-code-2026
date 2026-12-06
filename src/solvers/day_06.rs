@@ -1,39 +1,31 @@
 //! The day 6 solver.
 
-use z3::ast::Int;
-
 use super::{InputFileError, Result};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::BufRead;
 
-fn bfs(graph: &HashMap<i32, HashSet<i32>>, source: i32, destination: i32) -> i32 {
+fn get_all_point_distances(graph: &HashMap<i32, HashSet<i32>>, source: i32) -> HashMap<i32, i32> {
+    let mut result = HashMap::with_capacity(graph.len());
+    result.insert(source, 0);
+
     let mut queue = VecDeque::from([source]);
     let mut depth = 0;
-    let mut seen = HashSet::new();
     while !queue.is_empty() {
         depth += 1;
         for _ in 0..queue.len() {
             let node = queue.pop_front().unwrap();
             for &child in &graph[&node] {
-                if !seen.insert(child) {
+                if result.contains_key(&child) {
                     continue;
                 }
 
-                if child == destination {
-                    return depth;
-                }
-
+                result.insert(child, depth);
                 queue.push_back(child);
             }
         }
     }
 
-    unreachable!()
-}
-
-fn int_abs(x: &Int) -> Int {
-    let zero = Int::from_i64(0);
-    x.ge(&zero).ite(x, &x.unary_minus())
+    result
 }
 
 /// Day 6 solver.
@@ -111,34 +103,68 @@ impl super::Solver for Solver {
             }
         }
 
-        let x_1 = Int::fresh_const("x_1");
-        let x_2 = Int::fresh_const("x_2");
-        let x_3 = Int::fresh_const("x_3");
-        let y_1 = Int::fresh_const("y_1");
-        let y_2 = Int::fresh_const("y_2");
-        let y_3 = Int::fresh_const("y_3");
-        let from_1_steps = dbg!(bfs(&graph, 1, 2026));
-        let from_2_steps = dbg!(bfs(&graph, 2, 2026));
-        let from_3_steps = dbg!(bfs(&graph, 3, 2026));
-        let x = Int::fresh_const("x");
-        let y = Int::fresh_const("y");
+        let num_points = graph.len();
+        let side_length = num_points.isqrt();
 
-        let solver = z3::Solver::new();
-        solver.assert((&x_1 + 47).eq(&x));
-        solver.assert((&x_2 + 29).eq(&x));
-        solver.assert((&x_3 + 56).eq(&x));
-        solver.assert((&y_1 + 30).eq(&y));
-        solver.assert((&y_2 + 59).eq(&y));
-        solver.assert((&y_3 + 35).eq(&y));
-        solver.assert((int_abs(&x_1) + int_abs(&y_1)).eq(from_1_steps));
-        solver.assert((int_abs(&x_2) + int_abs(&y_2)).eq(from_2_steps));
-        solver.assert((int_abs(&x_3) + int_abs(&y_3)).eq(from_3_steps));
+        let corners = graph
+            .iter()
+            .filter(|(_, nodes)| nodes.len() == 2)
+            .map(|(i, _)| *i)
+            .collect::<Vec<_>>();
 
-        for solution in solver.solutions([x, y], false).take(100) {
-            println!("{:?}", solution)
+        let corner_1 = corners[0];
+        let distance_from_corner_1 = get_all_point_distances(&graph, corner_1);
+        let corner_2 = corners
+            .into_iter()
+            .filter(|i| distance_from_corner_1[i] == side_length as i32 - 1)
+            .next()
+            .unwrap();
+        let distances_from_corner_2 = get_all_point_distances(&graph, corner_2);
+
+        let anchors = [(47, 30), (29, 59), (56, 35)];
+
+        let get_relative_coordinate = |i| {
+            let new_x = (side_length as i32 - 1 + distance_from_corner_1[&i]
+                - distances_from_corner_2[&i])
+                / 2;
+            let new_y = distance_from_corner_1[&i] - new_x;
+            (new_x, new_y)
+        };
+
+        let relative_coordinates = (1..=3).map(get_relative_coordinate).collect::<Vec<_>>();
+
+        let transformations: [fn((i32, i32)) -> (i32, i32); 8] = [
+            |(x, y)| (x, y),
+            |(x, y)| (x, -y),
+            |(x, y)| (-x, y),
+            |(x, y)| (-x, -y),
+            |(x, y)| (y, x),
+            |(x, y)| (-y, x),
+            |(x, y)| (y, -x),
+            |(x, y)| (-y, -x),
+        ];
+
+        for transformation in transformations {
+            let (x, y) = anchors[0];
+            let (new_x, new_y) = transformation(relative_coordinates[0]);
+            let d_x = new_x - x;
+            let d_y = new_y - y;
+
+            if anchors.iter().zip(relative_coordinates.iter()).skip(1).all(
+                |(abs_coords, relative_coords)| {
+                    let relative_coords = transformation(*relative_coords);
+                    (abs_coords.0 + d_x, abs_coords.1 + d_y) == relative_coords
+                },
+            ) {
+                let (x, y) = transformation(get_relative_coordinate(2026));
+                let result_x = x - d_x;
+                let result_y = y - d_y;
+
+                return Ok(format!("{},{}", result_x, result_y));
+            }
         }
 
-        Ok(String::new())
+        panic!("Invalid input");
     }
 }
 
