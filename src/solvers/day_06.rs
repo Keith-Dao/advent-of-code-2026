@@ -33,37 +33,13 @@ fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<HashMap<i32, Vec<i3
     Ok(graph)
 }
 
-fn get_all_point_distances(graph: &HashMap<i32, Vec<i32>>, source: i32) -> HashMap<i32, i32> {
-    let mut result = HashMap::with_capacity(graph.len());
-    result.insert(source, 0);
-
-    let mut queue = VecDeque::from([source]);
-    let mut depth = 0;
-    while !queue.is_empty() {
-        depth += 1;
-        for _ in 0..queue.len() {
-            let node = queue.pop_front().unwrap();
-            for &child in &graph[&node] {
-                if result.contains_key(&child) {
-                    continue;
-                }
-
-                result.insert(child, depth);
-                queue.push_back(child);
-            }
-        }
-    }
-
-    result
-}
-
 fn solve_part_2(
     graph: &HashMap<i32, Vec<i32>>,
     anchors: [(i32, i32); 3],
     target_node: i32,
 ) -> Result<String> {
     let num_points = graph.len();
-    let side_length = num_points.isqrt();
+    let side_length = num_points.isqrt() as i32;
 
     let corners = graph
         .iter()
@@ -72,22 +48,88 @@ fn solve_part_2(
         .collect::<Vec<_>>();
 
     let corner_1 = corners[0];
-    let distance_from_corner_1 = get_all_point_distances(&graph, corner_1);
-    let corner_2 = corners
-        .into_iter()
-        .filter(|i| distance_from_corner_1[i] == side_length as i32 - 1)
-        .next()
-        .unwrap();
-    let distances_from_corner_2 = get_all_point_distances(&graph, corner_2);
+    let mut corner_2 = 0;
 
-    let get_relative_coordinate = |i| {
-        let new_x =
-            (side_length as i32 - 1 + distance_from_corner_1[&i] - distances_from_corner_2[&i]) / 2;
-        let new_y = distance_from_corner_1[&i] - new_x;
+    let mut queue = VecDeque::from([corner_1]);
+    let mut corner_1_to_anchors = [0; 3];
+    let mut corner_1_to_target = 0;
+    let mut depth = 0;
+    let mut anchors_reached = 0;
+    let mut seen = HashSet::with_capacity(graph.len());
+    seen.insert(corner_1);
+    while !queue.is_empty() && (anchors_reached < 3 || corner_2 == 0 || corner_1_to_target == 0) {
+        depth += 1;
+        for _ in 0..queue.len() {
+            let node = queue.pop_front().expect("Queue is not empty.");
+
+            for &next_node in &graph[&node] {
+                if !seen.insert(next_node) {
+                    continue;
+                }
+
+                if 1 <= next_node && next_node <= 3 {
+                    corner_1_to_anchors[next_node as usize - 1] = depth;
+                    anchors_reached += 1;
+                }
+
+                if next_node == target_node {
+                    corner_1_to_target = depth;
+                }
+
+                if corner_2 == 0 && corners.contains(&next_node) {
+                    corner_2 = next_node;
+                }
+
+                queue.push_back(next_node);
+            }
+        }
+    }
+
+    let mut queue = VecDeque::from([corner_2]);
+    let mut corner_2_to_anchors = [0; 3];
+    let mut corner_2_to_target = 0;
+    let mut depth = 0;
+    let mut anchors_reached = 0;
+    let mut seen = HashSet::with_capacity(graph.len());
+    seen.insert(corner_2);
+    while !queue.is_empty() && (anchors_reached < 3 || corner_2_to_target == 0) {
+        depth += 1;
+        for _ in 0..queue.len() {
+            let node = queue.pop_front().expect("Queue is not empty.");
+
+            for &next_node in &graph[&node] {
+                if !seen.insert(next_node) {
+                    continue;
+                }
+
+                if 1 <= next_node && next_node <= 3 {
+                    corner_2_to_anchors[next_node as usize - 1] = depth;
+                    anchors_reached += 1;
+                }
+
+                if next_node == target_node {
+                    corner_2_to_target = depth;
+                }
+
+                queue.push_back(next_node);
+            }
+        }
+    }
+
+    let get_relative_coordinate = |distance_from_corner_1, distance_from_corner_2| {
+        let new_x = (side_length - 1 + distance_from_corner_1 - distance_from_corner_2) / 2;
+        let new_y = distance_from_corner_1 - new_x;
         (new_x, new_y)
     };
 
-    let relative_coordinates = (1..=3).map(get_relative_coordinate).collect::<Vec<_>>();
+    let relative_coordinates = (1..=3)
+        .map(|node| {
+            get_relative_coordinate(
+                corner_1_to_anchors[node as usize - 1],
+                corner_2_to_anchors[node as usize - 1],
+            )
+        })
+        .collect::<Vec<_>>();
 
     let transformations = [
         |(x, y)| (x, y),
@@ -112,7 +154,10 @@ fn solve_part_2(
                 (abs_coords.0 + d_x, abs_coords.1 + d_y) == relative_coords
             },
         ) {
-            let (x, y) = transformation(get_relative_coordinate(target_node));
+            let (x, y) = transformation(get_relative_coordinate(
+                corner_1_to_target,
+                corner_2_to_target,
+            ));
             let result_x = x - d_x;
             let result_y = y - d_y;
 
@@ -120,7 +165,7 @@ fn solve_part_2(
         }
     }
 
-    Err(InputFileError::from("Unsolvable input.").into())
+    Err(InputFileError::from("Unsolvable input."))?
 }
 
 /// Day 6 solver.
