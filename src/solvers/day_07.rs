@@ -161,27 +161,21 @@ impl super::Solver for Solver {
             }
 
             let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-                [symbol, _, "at", coords] => {
-                    let mut row = HashMap::new();
-                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(String::new(), extract_coordinates(coords)?);
-                    row
-                }
-                [symbol, _, delta, _, node] => {
-                    let mut row = HashMap::new();
-                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(node.to_string(), ComplexNumber::new(-1.0, 0.0));
-                    row.insert(String::new(), extract_coordinates(delta)?);
-                    row
-                }
-                [symbol, _, "between", node_a, _, node_b] => {
-                    let mut row = HashMap::new();
-                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(node_a.to_string(), ComplexNumber::new(-0.5, 0.0));
-                    row.insert(node_b.to_string(), ComplexNumber::new(-0.5, 0.0));
-                    row.insert(String::new(), ComplexNumber::new(0.0, 0.0));
-                    row
-                }
+                [symbol, _, "at", coords] => HashMap::from([
+                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                    (String::new(), extract_coordinates(coords)?),
+                ]),
+                [symbol, _, delta, _, node] => HashMap::from([
+                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                    (node.to_string(), ComplexNumber::new(-1.0, 0.0)),
+                    (String::new(), extract_coordinates(delta)?),
+                ]),
+                [symbol, _, "between", node_a, _, node_b] => HashMap::from([
+                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                    (node_a.to_string(), ComplexNumber::new(-0.5, 0.0)),
+                    (node_b.to_string(), ComplexNumber::new(-0.5, 0.0)),
+                    (String::new(), ComplexNumber::new(0.0, 0.0)),
+                ]),
                 _ => Err(InputFileError::from(
                     format!("Invalid input line: {}", line).as_str(),
                 ))?,
@@ -225,27 +219,21 @@ impl super::Solver for Solver {
             }
 
             let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-                [symbol, _, "at", coords] => {
-                    let mut row = HashMap::new();
-                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(String::new(), extract_coordinates(coords)?);
-                    row
-                }
-                [symbol, _, delta, _, node] => {
-                    let mut row = HashMap::new();
-                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(node.to_string(), ComplexNumber::new(-1.0, 0.0));
-                    row.insert(String::new(), extract_coordinates(delta)?);
-                    row
-                }
-                [symbol, _, "between", node_a, _, node_b] => {
-                    let mut row = HashMap::new();
-                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(node_a.to_string(), ComplexNumber::new(-0.5, 0.0));
-                    row.insert(node_b.to_string(), ComplexNumber::new(-0.5, 0.0));
-                    row.insert(String::new(), ComplexNumber::new(0.0, 0.0));
-                    row
-                }
+                [symbol, _, "at", coords] => HashMap::from([
+                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                    (String::new(), extract_coordinates(coords)?),
+                ]),
+                [symbol, _, delta, _, node] => HashMap::from([
+                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                    (node.to_string(), ComplexNumber::new(-1.0, 0.0)),
+                    (String::new(), extract_coordinates(delta)?),
+                ]),
+                [symbol, _, "between", node_a, _, node_b] => HashMap::from([
+                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                    (node_a.to_string(), ComplexNumber::new(-0.5, 0.0)),
+                    (node_b.to_string(), ComplexNumber::new(-0.5, 0.0)),
+                    (String::new(), ComplexNumber::new(0.0, 0.0)),
+                ]),
                 _ => Err(InputFileError::from(
                     format!("Invalid input line: {}", line).as_str(),
                 ))?,
