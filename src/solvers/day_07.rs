@@ -2,9 +2,21 @@
 
 use z3::ast::Real;
 
-use super::{InputFileError, Result};
+use super::{InputFileError, InputFileResult, Result};
 use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
+
+/// Extracts the coordinates from a string.
+fn extract_coordinates(coords: &str) -> InputFileResult<[i32; 2]> {
+    let parts = coords
+        .split(",")
+        .map(|x| x.parse().map_err(InputFileError::from))
+        .collect::<InputFileResult<Vec<i32>>>()?;
+
+    parts.try_into().map_err(|_| {
+        InputFileError::InvalidInput(format!("Could not extract coords from: {}", coords))
+    })
+}
 
 /// Day 7 solver.
 pub struct Solver;
@@ -28,16 +40,12 @@ impl super::Solver for Solver {
 
             match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => {
-                    let [x, y] = coords.split(",").collect::<Vec<_>>().try_into().unwrap();
-                    let x = x.parse::<i32>().map_err(InputFileError::from)?;
-                    let y = y.parse::<i32>().map_err(InputFileError::from)?;
+                    let [x, y] = extract_coordinates(coords)?;
 
                     known_locations.insert(symbol.to_string(), (x, y));
                 }
                 [symbol, _, delta, _, node] => {
-                    let [x, y] = delta.split(",").collect::<Vec<_>>().try_into().unwrap();
-                    let x = x.parse::<i32>().map_err(InputFileError::from)?;
-                    let y = y.parse::<i32>().map_err(InputFileError::from)?;
+                    let [x, y] = extract_coordinates(delta)?;
 
                     relative_to.insert(symbol.to_string(), (node.to_string(), (x, y)));
                     unknown.insert(symbol.to_string());
@@ -105,9 +113,7 @@ impl super::Solver for Solver {
 
             match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => {
-                    let [x, y] = coords.split(",").collect::<Vec<_>>().try_into().unwrap();
-                    let x = x.parse::<i32>().map_err(InputFileError::from)?;
-                    let y = y.parse::<i32>().map_err(InputFileError::from)?;
+                    let [x, y] = extract_coordinates(coords)?;
 
                     if !variables.contains_key(&symbol.to_string()) {
                         variables.insert(
@@ -125,9 +131,7 @@ impl super::Solver for Solver {
                     solver.assert(y_.eq(Real::from_rational(y as _, 1)));
                 }
                 [symbol, _, delta, _, node] => {
-                    let [d_x, d_y] = delta.split(",").collect::<Vec<_>>().try_into().unwrap();
-                    let d_x = d_x.parse::<i32>().map_err(InputFileError::from)?;
-                    let d_y = d_y.parse::<i32>().map_err(InputFileError::from)?;
+                    let [d_x, d_y] = extract_coordinates(delta)?;
 
                     if !variables.contains_key(&symbol.to_string()) {
                         variables.insert(
