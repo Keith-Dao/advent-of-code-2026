@@ -2,22 +2,37 @@
 
 #![allow(unused)]
 
-use super::Result;
-use std::io::BufRead;
+use super::{InputFileResult, Result};
+use std::io::{BufRead, Seek, SeekFrom};
 
 /// Day 7 solver.
-pub struct Solver;
+pub struct Solver<R> {
+    reader: R,
+}
 
-impl super::Solver for Solver {
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0));
+
+        Ok(())
+    }
+
     fn day() -> u8 {
         7
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
+    fn part_1(&mut self) -> Result<String> {
         todo!();
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
+    fn part_2(&mut self) -> Result<String> {
         todo!();
     }
 }
