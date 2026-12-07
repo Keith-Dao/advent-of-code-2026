@@ -2,7 +2,7 @@
 
 use super::{InputFileResult, Result};
 use std::collections::HashMap;
-use std::io::BufRead;
+use std::io::{BufRead, Seek, SeekFrom};
 
 /// Creates a mapping from id to number of times it appears.
 ///
@@ -59,15 +59,30 @@ impl From<(i32, i32)> for Candidate {
 }
 
 /// Day 1 solver.
-pub struct Solver;
+pub struct Solver<R> {
+    reader: R,
+}
 
-impl super::Solver for Solver {
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0))?;
+
+        Ok(())
+    }
+
     fn day() -> u8 {
         1
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let counter = get_id_frequencies(reader)?;
+    fn part_1(&mut self) -> Result<String> {
+        let counter = get_id_frequencies(&mut self.reader)?;
 
         let mut candidates = [Candidate::min(); 3];
 
@@ -92,8 +107,8 @@ impl super::Solver for Solver {
             .to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let counter = get_id_frequencies(reader)?;
+    fn part_2(&mut self) -> Result<String> {
+        let counter = get_id_frequencies(&mut self.reader)?;
         let mut candidates = [Candidate::max(); 3];
 
         for candidate in counter {
@@ -156,9 +171,11 @@ mod tests {
         "186276"
     )]
     fn test_part_1(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_1().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 
@@ -190,9 +207,11 @@ mod tests {
         "193050"
     )]
     fn test_part_2(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_2(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_2().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 }

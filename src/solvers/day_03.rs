@@ -1,7 +1,7 @@
 //! The day 3 solver.
 
 use super::{InputFileResult, Result};
-use std::io::BufRead;
+use std::io::{BufRead, Seek, SeekFrom};
 
 /// The tree character in the input.
 const TREE: u8 = b'#';
@@ -69,15 +69,30 @@ const fn flatten_index(row: isize, col: isize, row_length: usize) -> usize {
 }
 
 /// Day 3 solver.
-pub struct Solver;
+pub struct Solver<R> {
+    reader: R,
+}
 
-impl super::Solver for Solver {
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0))?;
+
+        Ok(())
+    }
+
     fn day() -> u8 {
         3
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut trees = extract_trees(reader)?;
+    fn part_1(&mut self) -> Result<String> {
+        let mut trees = extract_trees(&mut self.reader)?;
 
         let mut result = 0;
         while let Some((a_row, a_col)) = trees.locations.pop() {
@@ -103,8 +118,8 @@ impl super::Solver for Solver {
         Ok(result.to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut trees = extract_trees(reader)?;
+    fn part_2(&mut self) -> Result<String> {
+        let mut trees = extract_trees(&mut self.reader)?;
 
         let mut result = 0;
         while let Some((a_row, a_col)) = trees.locations.pop() {
@@ -169,9 +184,11 @@ mod tests {
         "30",
     )]
     fn test_part_1(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_1().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 
@@ -221,9 +238,11 @@ mod tests {
         "196",
     )]
     fn test_part_2(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_2(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_2().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 }

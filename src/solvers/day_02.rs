@@ -1,7 +1,7 @@
 //! The day 2 solver.
 
-use super::{InputFileError, Result};
-use std::io::BufRead;
+use super::{InputFileError, InputFileResult, Result};
+use std::io::{BufRead, Seek, SeekFrom};
 
 /// The waypoint cycle order.
 const WAYPOINT_CYCLE: &str = "roygbv";
@@ -54,15 +54,32 @@ const fn get_distance(source_index: usize, mut destination_index: usize) -> usiz
 }
 
 /// Day 2 solver.
-pub struct Solver;
+pub struct Solver<R> {
+    reader: R,
+}
 
-impl super::Solver for Solver {
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0))?;
+
+        Ok(())
+    }
+
     fn day() -> u8 {
         2
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let line = reader
+    fn part_1(&mut self) -> Result<String> {
+        let line = self
+            .reader
+            .by_ref()
             .lines()
             .next()
             .expect("Input has one line.")
@@ -79,8 +96,10 @@ impl super::Solver for Solver {
         Ok(result.to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let line = reader
+    fn part_2(&mut self) -> Result<String> {
+        let line = self
+            .reader
+            .by_ref()
             .lines()
             .next()
             .expect("Input has one line.")
@@ -129,9 +148,11 @@ mod tests {
     #[case("vbgyor", "30")]
     #[case("vvvvvv", "35")]
     fn test_part_1(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_1().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 
@@ -141,9 +162,11 @@ mod tests {
     #[case("groovyyoyo", "55")]
     #[case("roygbvroygbvroygbv", "103")]
     fn test_part_2(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_2(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_2().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 }
