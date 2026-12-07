@@ -1,7 +1,7 @@
 //! The day 7 solver.
 
 use super::{InputFileError, InputFileResult, Result};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::BufRead;
 use std::ops::{Add, Div, DivAssign, Mul, Neg, Sub, SubAssign};
 
@@ -146,10 +146,7 @@ impl super::Solver for Solver {
     }
 
     fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut known_locations = HashMap::new();
-        let mut relative_to = HashMap::new();
-        let mut between = HashMap::new();
-        let mut unknown = HashSet::new();
+        let mut rows = HashMap::new();
 
         for line in reader.lines() {
             let line = line.map_err(InputFileError::from)?;
@@ -157,66 +154,63 @@ impl super::Solver for Solver {
                 continue;
             }
 
-            match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+            let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => {
                     let [x, y] = extract_coordinates(coords)?;
 
-                    known_locations.insert(symbol.to_string(), (x, y));
+                    let mut row = HashMap::new();
+                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
+                    row.insert(String::new(), ComplexNumber::new(x as _, y as _));
+                    row
                 }
                 [symbol, _, delta, _, node] => {
-                    let [x, y] = extract_coordinates(delta)?;
+                    let [d_x, d_y] = extract_coordinates(delta)?;
 
-                    relative_to.insert(symbol.to_string(), (node.to_string(), (x, y)));
-                    unknown.insert(symbol.to_string());
+                    let mut row = HashMap::new();
+                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
+                    row.insert(node.to_string(), ComplexNumber::new(-1.0, 0.0));
+                    row.insert(String::new(), ComplexNumber::new(d_x as _, d_y as _));
+                    row
                 }
                 [symbol, _, "between", node_a, _, node_b] => {
-                    between.insert(symbol.to_string(), (node_a.to_string(), node_b.to_string()));
-                    unknown.insert(symbol.to_string());
+                    let mut row = HashMap::new();
+                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
+                    row.insert(node_a.to_string(), ComplexNumber::new(-0.5, 0.0));
+                    row.insert(node_b.to_string(), ComplexNumber::new(-0.5, 0.0));
+                    row.insert(String::new(), ComplexNumber::new(0.0, 0.0));
+                    row
                 }
                 _ => Err(InputFileError::from(
                     format!("Invalid input line: {}", line).as_str(),
                 ))?,
             };
-        }
 
-        let mut known_now = Vec::with_capacity(unknown.len());
-        while unknown.contains("SHOVEL") {
-            for symbol in &unknown {
-                if let Some((node_a, node_b)) = between.get(symbol) {
-                    if let (Some((x_a, y_a)), Some((x_b, y_b))) =
-                        (known_locations.get(node_a), known_locations.get(node_b))
-                    {
-                        let x = (x_a + x_b) / 2;
-                        let y = (y_a + y_b) / 2;
-                        known_locations.insert(symbol.clone(), (x, y));
-                        known_now.push(symbol.clone());
-                    } else {
-                        continue;
-                    }
-                } else if let Some((node, (d_x, d_y))) = relative_to.get(symbol) {
-                    if let Some((node_x, node_y)) = known_locations.get(node) {
-                        let x = node_x + d_x;
-                        let y = node_y + d_y;
-                        known_locations.insert(symbol.clone(), (x, y));
-                        known_now.push(symbol.clone());
-                    } else {
-                        continue;
-                    }
-                } else {
-                    panic!("Invalid state.");
+            for (pivot_point, pivot_row) in &rows {
+                gaussian_elimination(&mut row, pivot_row, pivot_point);
+            }
+
+            if let Some(pivot_point) = row
+                .iter()
+                .filter(|(symbol, location)| !symbol.is_empty() && location.abs() > 1e-9)
+                .map(|(symbol, _)| symbol.clone())
+                .next()
+            {
+                let c = row[&pivot_point];
+                for value in row.values_mut() {
+                    *value /= c;
                 }
-            }
 
-            for symbol in &known_now {
-                unknown.remove(symbol);
+                for target_row in rows.values_mut() {
+                    gaussian_elimination(target_row, &row, &pivot_point);
+                }
+
+                rows.insert(pivot_point, row);
             }
-            known_now.clear();
         }
 
-        Ok(format!(
-            "{},{}",
-            known_locations["SHOVEL"].0, known_locations["SHOVEL"].1
-        ))
+        let result = rows["SHOVEL"][&String::new()];
+
+        return Ok(format!("{},{}", result.real.trunc(), result.img.trunc()));
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
