@@ -1,15 +1,76 @@
 //! The day 6 solver.
 
 use super::{InputFileError, InputFileResult, Result};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashSet, VecDeque};
 use std::io::BufRead;
+use std::ops::Index;
 
 /// The node degrees for a corner.
 const CORNER_DEGREES: usize = 2;
 
+/// The node degree.
+const MAX_DEGREES: usize = 4;
+
+/// The maximum node in the input.
+const MAX_NODE: usize = 2026;
+
+/// A bidirectional graph that can hold node ids up till and including [`MAX_NODE`].
+struct BidirectionalGraph {
+    edges: [usize; (MAX_NODE + 1) * MAX_DEGREES],
+    degrees: [usize; MAX_NODE + 1],
+    node_count: usize,
+}
+
+impl BidirectionalGraph {
+    /// Creates a new bidirectional graph.
+    fn new() -> Self {
+        Self {
+            edges: [0; _],
+            degrees: [0; _],
+            node_count: 0,
+        }
+    }
+
+    /// The number of nodes in the graph.
+    fn len(&self) -> usize {
+        self.node_count
+    }
+
+    /// Inserts a bi-directional edge along node_a and node_b.
+    fn insert(&mut self, node_a: usize, node_b: usize) {
+        let mut insert = |source, destination| {
+            if self.degrees[source] == 0 {
+                self.node_count += 1;
+            }
+            let insert_index = source * MAX_DEGREES + self.degrees[source];
+            self.edges[insert_index] = destination;
+            self.degrees[source] += 1;
+        };
+
+        insert(node_a, node_b);
+        insert(node_b, node_a);
+    }
+
+    fn iter(&self) -> impl Iterator<Item = (usize, &[usize])> {
+        (0..self.degrees.len())
+            .filter(|i| self.degrees[*i] != 0)
+            .map(|i| (i, &self[i]))
+    }
+}
+
+impl Index<usize> for BidirectionalGraph {
+    type Output = [usize];
+
+    fn index(&self, index: usize) -> &Self::Output {
+        let start_index = index * MAX_DEGREES;
+        let offset = self.degrees[index];
+        &self.edges[start_index..start_index + offset]
+    }
+}
+
 /// Make graph from the input.
-fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<HashMap<i32, Vec<i32>>> {
-    let mut graph = HashMap::<i32, Vec<i32>>::new();
+fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<BidirectionalGraph> {
+    let mut graph = BidirectionalGraph::new();
     for line in reader.lines() {
         let line = line?;
         if line.is_empty() {
@@ -23,10 +84,9 @@ fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<HashMap<i32, Vec<i3
             .expect("Input should have exactly one '-'.");
 
         let node = node.parse()?;
-        for child_node in child_nodes.split(",") {
-            let child_node = child_node.parse()?;
-            graph.entry(node).or_default().push(child_node);
-            graph.entry(child_node).or_default().push(node);
+        for next_node in child_nodes.split(",") {
+            let next_node = next_node.parse()?;
+            graph.insert(node, next_node);
         }
     }
 
@@ -34,9 +94,9 @@ fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<HashMap<i32, Vec<i3
 }
 
 fn solve_part_2(
-    graph: &HashMap<i32, Vec<i32>>,
+    graph: &BidirectionalGraph,
     anchors: [(i32, i32); 3],
-    target_node: i32,
+    target_node: usize,
 ) -> Result<String> {
     let num_points = graph.len();
     let side_length = num_points.isqrt() as i32;
@@ -44,7 +104,7 @@ fn solve_part_2(
     let corners = graph
         .iter()
         .filter(|(_, nodes)| nodes.len() == CORNER_DEGREES)
-        .map(|(i, _)| *i)
+        .map(|(i, _)| i)
         .collect::<Vec<_>>();
 
     let corner_1 = corners[0];
@@ -62,7 +122,7 @@ fn solve_part_2(
         for _ in 0..queue.len() {
             let node = queue.pop_front().expect("Queue is not empty.");
 
-            for &next_node in &graph[&node] {
+            for &next_node in &graph[node] {
                 if !seen.insert(next_node) {
                     continue;
                 }
@@ -97,13 +157,13 @@ fn solve_part_2(
         for _ in 0..queue.len() {
             let node = queue.pop_front().expect("Queue is not empty.");
 
-            for &next_node in &graph[&node] {
+            for &next_node in &graph[node] {
                 if !seen.insert(next_node) {
                     continue;
                 }
 
                 if 1 <= next_node && next_node <= 3 {
-                    corner_2_to_anchors[next_node as usize - 1] = depth;
+                    corner_2_to_anchors[next_node - 1] = depth;
                     anchors_reached += 1;
                 }
 
@@ -124,10 +184,7 @@ fn solve_part_2(
 
     let relative_coordinates = (1..=3)
         .map(|node| {
-            get_relative_coordinate(
-                corner_1_to_anchors[node as usize - 1],
-                corner_2_to_anchors[node as usize - 1],
-            )
+            get_relative_coordinate(corner_1_to_anchors[node - 1], corner_2_to_anchors[node - 1])
         })
         .collect::<Vec<_>>();
 
@@ -183,7 +240,6 @@ impl super::Solver for Solver {
             .iter()
             .filter(|(_, next_nodes)| next_nodes.len() == CORNER_DEGREES)
             .map(|(i, _)| i)
-            .copied()
             .collect::<VecDeque<_>>();
 
         let mut visited = HashSet::new();
@@ -194,7 +250,7 @@ impl super::Solver for Solver {
         while queue.len() > 1 {
             for _ in 0..queue.len() {
                 let node = queue.pop_front().unwrap();
-                for &child_node in &graph[&node] {
+                for &child_node in &graph[node] {
                     if !visited.insert(child_node) {
                         continue;
                     }
