@@ -1,10 +1,129 @@
 //! The day 7 solver.
 
-use z3::ast::Real;
-
 use super::{InputFileError, InputFileResult, Result};
 use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
+use std::ops::{Add, Div, DivAssign, Mul, Neg, Sub, SubAssign};
+
+/// A complex number.
+#[derive(Clone, Copy)]
+struct ComplexNumber {
+    real: f32,
+    img: f32,
+}
+
+impl ComplexNumber {
+    /// Creates a new complex number.
+    fn new(real: f32, img: f32) -> Self {
+        Self { real, img }
+    }
+
+    /// Gets the magnitude of the complex number.
+    fn abs(&self) -> f32 {
+        (self.real.powi(2) + self.img.powi(2)).sqrt()
+    }
+
+    /// Gets the conjugate of the complex number.
+    fn conjugate(&self) -> Self {
+        Self {
+            real: self.real,
+            img: -self.img,
+        }
+    }
+}
+
+impl Default for ComplexNumber {
+    fn default() -> Self {
+        Self {
+            real: 0.0,
+            img: 0.0,
+        }
+    }
+}
+
+impl Add for ComplexNumber {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        Self {
+            real: self.real + rhs.real,
+            img: self.img + rhs.img,
+        }
+    }
+}
+
+impl Sub for ComplexNumber {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self {
+            real: self.real - rhs.real,
+            img: self.img - rhs.img,
+        }
+    }
+}
+
+impl SubAssign for ComplexNumber {
+    fn sub_assign(&mut self, rhs: Self) {
+        *self = *self - rhs
+    }
+}
+
+impl Neg for ComplexNumber {
+    type Output = Self;
+
+    fn neg(self) -> Self::Output {
+        Self {
+            real: -self.real,
+            img: -self.img,
+        }
+    }
+}
+
+impl Mul<ComplexNumber> for ComplexNumber {
+    type Output = ComplexNumber;
+
+    fn mul(self, rhs: ComplexNumber) -> Self::Output {
+        Self {
+            real: self.real * rhs.real - self.img * rhs.img,
+            img: self.real * rhs.img + self.img * rhs.real,
+        }
+    }
+}
+
+impl Div for ComplexNumber {
+    type Output = Self;
+
+    fn div(self, rhs: Self) -> Self::Output {
+        let numerator = self * rhs.conjugate();
+        let denominator = rhs * rhs.conjugate();
+
+        Self {
+            real: numerator.real / denominator.real,
+            img: numerator.img / denominator.real,
+        }
+    }
+}
+
+impl DivAssign for ComplexNumber {
+    fn div_assign(&mut self, rhs: Self) {
+        *self = *self / rhs;
+    }
+}
+
+fn gaussian_elimination(
+    target_row: &mut HashMap<String, ComplexNumber>,
+    pivot_row: &HashMap<String, ComplexNumber>,
+    pivot_point: &String,
+) {
+    if let Some(&f) = target_row.get(pivot_point)
+        && f.abs() > 1e-9
+    {
+        for (key, &value) in pivot_row {
+            *target_row.entry(key.to_string()).or_default() -= f * value;
+        }
+    }
+}
 
 /// Extracts the coordinates from a string.
 fn extract_coordinates(coords: &str) -> InputFileResult<[i32; 2]> {
@@ -101,9 +220,7 @@ impl super::Solver for Solver {
     }
 
     fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let mut variables = HashMap::new();
-
-        let solver = z3::Solver::new();
+        let mut rows = HashMap::new();
 
         for line in reader.lines() {
             let line = line.map_err(InputFileError::from)?;
@@ -111,100 +228,63 @@ impl super::Solver for Solver {
                 continue;
             }
 
-            match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+            let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => {
                     let [x, y] = extract_coordinates(coords)?;
 
-                    if !variables.contains_key(&symbol.to_string()) {
-                        variables.insert(
-                            symbol.to_string(),
-                            (
-                                Real::fresh_const(format!("{}_x", symbol).as_str()),
-                                Real::fresh_const(format!("{}_y", symbol).as_str()),
-                            ),
-                        );
-                    }
-
-                    let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
-
-                    solver.assert(x_.eq(Real::from_rational(x as _, 1)));
-                    solver.assert(y_.eq(Real::from_rational(y as _, 1)));
+                    let mut row = HashMap::new();
+                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
+                    row.insert(String::new(), ComplexNumber::new(x as _, y as _));
+                    row
                 }
                 [symbol, _, delta, _, node] => {
                     let [d_x, d_y] = extract_coordinates(delta)?;
 
-                    if !variables.contains_key(&symbol.to_string()) {
-                        variables.insert(
-                            symbol.to_string(),
-                            (
-                                Real::fresh_const(format!("{}_x", symbol).as_str()),
-                                Real::fresh_const(format!("{}_y", symbol).as_str()),
-                            ),
-                        );
-                    }
-                    if !variables.contains_key(&node.to_string()) {
-                        variables.insert(
-                            node.to_string(),
-                            (
-                                Real::fresh_const(format!("{}_x", node).as_str()),
-                                Real::fresh_const(format!("{}_y", node).as_str()),
-                            ),
-                        );
-                    }
-
-                    let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
-                    let (x_a, y_a) = variables.get(&node.to_string()).unwrap();
-                    solver.assert((x_a + Real::from_rational(d_x as _, 1)).eq(x_));
-                    solver.assert((y_a + Real::from_rational(d_y as _, 1)).eq(y_));
+                    let mut row = HashMap::new();
+                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
+                    row.insert(node.to_string(), ComplexNumber::new(-1.0, 0.0));
+                    row.insert(String::new(), ComplexNumber::new(d_x as _, d_y as _));
+                    row
                 }
                 [symbol, _, "between", node_a, _, node_b] => {
-                    if !variables.contains_key(&symbol.to_string()) {
-                        variables.insert(
-                            symbol.to_string(),
-                            (
-                                Real::fresh_const(format!("{}_x", symbol).as_str()),
-                                Real::fresh_const(format!("{}_y", symbol).as_str()),
-                            ),
-                        );
-                    }
-                    if !variables.contains_key(&node_a.to_string()) {
-                        variables.insert(
-                            node_a.to_string(),
-                            (
-                                Real::fresh_const(format!("{}_x", node_a).as_str()),
-                                Real::fresh_const(format!("{}_y", node_a).as_str()),
-                            ),
-                        );
-                    }
-                    if !variables.contains_key(&node_b.to_string()) {
-                        variables.insert(
-                            node_b.to_string(),
-                            (
-                                Real::fresh_const(format!("{}_x", node_b).as_str()),
-                                Real::fresh_const(format!("{}_y", node_b).as_str()),
-                            ),
-                        );
-                    }
-
-                    let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
-                    let (x_a, y_a) = variables.get(&node_a.to_string()).unwrap();
-                    let (x_b, y_b) = variables.get(&node_b.to_string()).unwrap();
-
-                    solver.assert(((x_a + x_b) / Real::from_rational(2, 1)).eq(x_));
-                    solver.assert(((y_a + y_b) / Real::from_rational(2, 1)).eq(y_));
+                    let mut row = HashMap::new();
+                    row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
+                    row.insert(node_a.to_string(), ComplexNumber::new(-0.5, 0.0));
+                    row.insert(node_b.to_string(), ComplexNumber::new(-0.5, 0.0));
+                    row.insert(String::new(), ComplexNumber::new(0.0, 0.0));
+                    row
                 }
                 _ => Err(InputFileError::from(
                     format!("Invalid input line: {}", line).as_str(),
                 ))?,
             };
+
+            for (pivot_point, pivot_row) in &rows {
+                gaussian_elimination(&mut row, pivot_row, pivot_point);
+            }
+
+            if let Some(pivot_point) = row
+                .iter()
+                .filter(|(symbol, location)| !symbol.is_empty() && location.abs() > 1e-9)
+                .map(|(symbol, _)| symbol.clone())
+                .next()
+            {
+                let c = row[&pivot_point];
+                for value in row.values_mut() {
+                    *value /= c;
+                }
+
+                for target_row in rows.values_mut() {
+                    gaussian_elimination(target_row, &row, &pivot_point);
+                }
+
+                rows.insert(pivot_point, row);
+            }
         }
 
-        let (x, y) = &variables["X"];
+        let result = rows["X"][&String::new()];
 
-        let [x_res, y_res] = solver.check_and_get_model([x, y], true).unwrap();
-        let (x, _) = x_res.as_rational().unwrap();
-        let (y, _) = y_res.as_rational().unwrap();
-        return Ok(format!("{},{}", x, y));
+        return Ok(format!("{},{}", result.real.trunc(), result.img.trunc()));
     }
 }
 
