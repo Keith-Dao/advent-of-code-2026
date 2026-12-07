@@ -16,11 +16,15 @@ fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<HashMap<i32, Vec<i3
             continue;
         }
 
-        let tokens = line.split("-").collect::<Vec<_>>();
-        let node = tokens[0].parse::<i32>()?;
+        let [node, child_nodes] = line
+            .split("-")
+            .collect::<Vec<_>>()
+            .try_into()
+            .expect("Input should have exactly one '-'.");
 
-        for child_node in tokens[1].split(",") {
-            let child_node = child_node.parse::<i32>()?;
+        let node = node.parse()?;
+        for child_node in child_nodes.split(",") {
+            let child_node = child_node.parse()?;
             graph.entry(node).or_default().push(child_node);
             graph.entry(child_node).or_default().push(node);
         }
