@@ -26,44 +26,30 @@ impl super::Solver for Solver {
                 continue;
             }
 
-            if line.contains("is at") {
-                let [symbol, location] = line
-                    .split(" is at ")
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap();
+            match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+                [symbol, _, "at", coords] => {
+                    let [x, y] = coords.split(",").collect::<Vec<_>>().try_into().unwrap();
+                    let x = x.parse::<i32>().map_err(InputFileError::from)?;
+                    let y = y.parse::<i32>().map_err(InputFileError::from)?;
 
-                let [x, y] = location.split(",").collect::<Vec<_>>().try_into().unwrap();
-                let x = x.parse::<i32>().map_err(InputFileError::from)?;
-                let y = y.parse::<i32>().map_err(InputFileError::from)?;
+                    known_locations.insert(symbol.to_string(), (x, y));
+                }
+                [symbol, _, delta, _, node] => {
+                    let [x, y] = delta.split(",").collect::<Vec<_>>().try_into().unwrap();
+                    let x = x.parse::<i32>().map_err(InputFileError::from)?;
+                    let y = y.parse::<i32>().map_err(InputFileError::from)?;
 
-                known_locations.insert(symbol.to_string(), (x, y));
-            } else if line.contains("is between") {
-                let [symbol, nodes] = line
-                    .split(" is between ")
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap();
-
-                let [node_a, node_b] = nodes.split(" and ").collect::<Vec<_>>().try_into().unwrap();
-                between.insert(symbol.to_string(), (node_a.to_string(), node_b.to_string()));
-                unknown.insert(symbol.to_string());
-            } else {
-                let [symbol, tokens] = line.split(" is ").collect::<Vec<_>>().try_into().unwrap();
-
-                let [delta, node] = tokens
-                    .split(" from ")
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap();
-
-                let [x, y] = delta.split(",").collect::<Vec<_>>().try_into().unwrap();
-                let x = x.parse::<i32>().map_err(InputFileError::from)?;
-                let y = y.parse::<i32>().map_err(InputFileError::from)?;
-
-                relative_to.insert(symbol.to_string(), (node.to_string(), (x, y)));
-                unknown.insert(symbol.to_string());
-            }
+                    relative_to.insert(symbol.to_string(), (node.to_string(), (x, y)));
+                    unknown.insert(symbol.to_string());
+                }
+                [symbol, _, "between", node_a, _, node_b] => {
+                    between.insert(symbol.to_string(), (node_a.to_string(), node_b.to_string()));
+                    unknown.insert(symbol.to_string());
+                }
+                _ => Err(InputFileError::from(
+                    format!("Invalid input line: {}", line).as_str(),
+                ))?,
+            };
         }
 
         let mut known_now = Vec::with_capacity(unknown.len());
@@ -117,111 +103,96 @@ impl super::Solver for Solver {
                 continue;
             }
 
-            if line.contains("is at") {
-                let [symbol, location] = line
-                    .split(" is at ")
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap();
+            match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+                [symbol, _, "at", coords] => {
+                    let [x, y] = coords.split(",").collect::<Vec<_>>().try_into().unwrap();
+                    let x = x.parse::<i32>().map_err(InputFileError::from)?;
+                    let y = y.parse::<i32>().map_err(InputFileError::from)?;
 
-                let [x, y] = location.split(",").collect::<Vec<_>>().try_into().unwrap();
-                let x = x.parse::<i32>().map_err(InputFileError::from)?;
-                let y = y.parse::<i32>().map_err(InputFileError::from)?;
+                    if !variables.contains_key(&symbol.to_string()) {
+                        variables.insert(
+                            symbol.to_string(),
+                            (
+                                Real::fresh_const(format!("{}_x", symbol).as_str()),
+                                Real::fresh_const(format!("{}_y", symbol).as_str()),
+                            ),
+                        );
+                    }
 
-                if !variables.contains_key(&symbol.to_string()) {
-                    variables.insert(
-                        symbol.to_string(),
-                        (
-                            Real::fresh_const(format!("{}_x", symbol).as_str()),
-                            Real::fresh_const(format!("{}_y", symbol).as_str()),
-                        ),
-                    );
+                    let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
+
+                    solver.assert(x_.eq(Real::from_rational(x as _, 1)));
+                    solver.assert(y_.eq(Real::from_rational(y as _, 1)));
                 }
+                [symbol, _, delta, _, node] => {
+                    let [d_x, d_y] = delta.split(",").collect::<Vec<_>>().try_into().unwrap();
+                    let d_x = d_x.parse::<i32>().map_err(InputFileError::from)?;
+                    let d_y = d_y.parse::<i32>().map_err(InputFileError::from)?;
 
-                let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
+                    if !variables.contains_key(&symbol.to_string()) {
+                        variables.insert(
+                            symbol.to_string(),
+                            (
+                                Real::fresh_const(format!("{}_x", symbol).as_str()),
+                                Real::fresh_const(format!("{}_y", symbol).as_str()),
+                            ),
+                        );
+                    }
+                    if !variables.contains_key(&node.to_string()) {
+                        variables.insert(
+                            node.to_string(),
+                            (
+                                Real::fresh_const(format!("{}_x", node).as_str()),
+                                Real::fresh_const(format!("{}_y", node).as_str()),
+                            ),
+                        );
+                    }
 
-                solver.assert(x_.eq(Real::from_rational(x as _, 1)));
-                solver.assert(y_.eq(Real::from_rational(y as _, 1)));
-            } else if line.contains("is between") {
-                let [symbol, nodes] = line
-                    .split(" is between ")
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap();
-
-                let [node_a, node_b] = nodes.split(" and ").collect::<Vec<_>>().try_into().unwrap();
-
-                if !variables.contains_key(&symbol.to_string()) {
-                    variables.insert(
-                        symbol.to_string(),
-                        (
-                            Real::fresh_const(format!("{}_x", symbol).as_str()),
-                            Real::fresh_const(format!("{}_y", symbol).as_str()),
-                        ),
-                    );
+                    let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
+                    let (x_a, y_a) = variables.get(&node.to_string()).unwrap();
+                    solver.assert((x_a + Real::from_rational(d_x as _, 1)).eq(x_));
+                    solver.assert((y_a + Real::from_rational(d_y as _, 1)).eq(y_));
                 }
-                if !variables.contains_key(&node_a.to_string()) {
-                    variables.insert(
-                        node_a.to_string(),
-                        (
-                            Real::fresh_const(format!("{}_x", node_a).as_str()),
-                            Real::fresh_const(format!("{}_y", node_a).as_str()),
-                        ),
-                    );
+                [symbol, _, "between", node_a, _, node_b] => {
+                    if !variables.contains_key(&symbol.to_string()) {
+                        variables.insert(
+                            symbol.to_string(),
+                            (
+                                Real::fresh_const(format!("{}_x", symbol).as_str()),
+                                Real::fresh_const(format!("{}_y", symbol).as_str()),
+                            ),
+                        );
+                    }
+                    if !variables.contains_key(&node_a.to_string()) {
+                        variables.insert(
+                            node_a.to_string(),
+                            (
+                                Real::fresh_const(format!("{}_x", node_a).as_str()),
+                                Real::fresh_const(format!("{}_y", node_a).as_str()),
+                            ),
+                        );
+                    }
+                    if !variables.contains_key(&node_b.to_string()) {
+                        variables.insert(
+                            node_b.to_string(),
+                            (
+                                Real::fresh_const(format!("{}_x", node_b).as_str()),
+                                Real::fresh_const(format!("{}_y", node_b).as_str()),
+                            ),
+                        );
+                    }
+
+                    let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
+                    let (x_a, y_a) = variables.get(&node_a.to_string()).unwrap();
+                    let (x_b, y_b) = variables.get(&node_b.to_string()).unwrap();
+
+                    solver.assert(((x_a + x_b) / Real::from_rational(2, 1)).eq(x_));
+                    solver.assert(((y_a + y_b) / Real::from_rational(2, 1)).eq(y_));
                 }
-                if !variables.contains_key(&node_b.to_string()) {
-                    variables.insert(
-                        node_b.to_string(),
-                        (
-                            Real::fresh_const(format!("{}_x", node_b).as_str()),
-                            Real::fresh_const(format!("{}_y", node_b).as_str()),
-                        ),
-                    );
-                }
-
-                let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
-                let (x_a, y_a) = variables.get(&node_a.to_string()).unwrap();
-                let (x_b, y_b) = variables.get(&node_b.to_string()).unwrap();
-
-                solver.assert(((x_a + x_b) / Real::from_rational(2, 1)).eq(x_));
-                solver.assert(((y_a + y_b) / Real::from_rational(2, 1)).eq(y_));
-            } else {
-                let [symbol, tokens] = line.split(" is ").collect::<Vec<_>>().try_into().unwrap();
-
-                let [delta, node] = tokens
-                    .split(" from ")
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap();
-
-                let [x, y] = delta.split(",").collect::<Vec<_>>().try_into().unwrap();
-                let d_x = x.parse::<i32>().map_err(InputFileError::from)? as f32;
-                let d_y = y.parse::<i32>().map_err(InputFileError::from)? as f32;
-
-                if !variables.contains_key(&symbol.to_string()) {
-                    variables.insert(
-                        symbol.to_string(),
-                        (
-                            Real::fresh_const(format!("{}_x", symbol).as_str()),
-                            Real::fresh_const(format!("{}_y", symbol).as_str()),
-                        ),
-                    );
-                }
-                if !variables.contains_key(&node.to_string()) {
-                    variables.insert(
-                        node.to_string(),
-                        (
-                            Real::fresh_const(format!("{}_x", node).as_str()),
-                            Real::fresh_const(format!("{}_y", node).as_str()),
-                        ),
-                    );
-                }
-
-                let (x_, y_) = variables.get(&symbol.to_string()).unwrap();
-                let (x_a, y_a) = variables.get(&node.to_string()).unwrap();
-                solver.assert((x_a + Real::from_rational(d_x as _, 1)).eq(x_));
-                solver.assert((y_a + Real::from_rational(d_y as _, 1)).eq(y_));
-            }
+                _ => Err(InputFileError::from(
+                    format!("Invalid input line: {}", line).as_str(),
+                ))?,
+            };
         }
 
         let (x, y) = &variables["X"];
