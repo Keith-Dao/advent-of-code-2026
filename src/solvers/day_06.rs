@@ -1,7 +1,7 @@
 //! The day 6 solver.
 
 use super::{InputFileError, InputFileResult, Result};
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::io::BufRead;
 use std::ops::Index;
 
@@ -115,17 +115,18 @@ fn solve_part_2(
     let mut corner_1_to_target = 0;
     let mut depth = 0;
     let mut anchors_reached = 0;
-    let mut seen = HashSet::with_capacity(graph.len());
-    seen.insert(corner_1);
+    let mut seen = [false; MAX_NODE + 1];
+    seen[corner_1] = true;
     while !queue.is_empty() && (anchors_reached < 3 || corner_2 == 0 || corner_1_to_target == 0) {
         depth += 1;
         for _ in 0..queue.len() {
             let node = queue.pop_front().expect("Queue is not empty.");
 
             for &next_node in &graph[node] {
-                if !seen.insert(next_node) {
+                if seen[next_node] {
                     continue;
                 }
+                seen[next_node] = true;
 
                 if 1 <= next_node && next_node <= 3 {
                     corner_1_to_anchors[next_node as usize - 1] = depth;
@@ -150,17 +151,18 @@ fn solve_part_2(
     let mut corner_2_to_target = 0;
     let mut depth = 0;
     let mut anchors_reached = 0;
-    let mut seen = HashSet::with_capacity(graph.len());
-    seen.insert(corner_2);
+    let mut seen = [false; MAX_NODE + 1];
+    seen[corner_2] = true;
     while !queue.is_empty() && (anchors_reached < 3 || corner_2_to_target == 0) {
         depth += 1;
         for _ in 0..queue.len() {
             let node = queue.pop_front().expect("Queue is not empty.");
 
             for &next_node in &graph[node] {
-                if !seen.insert(next_node) {
+                if seen[next_node] {
                     continue;
                 }
+                seen[next_node] = true;
 
                 if 1 <= next_node && next_node <= 3 {
                     corner_2_to_anchors[next_node - 1] = depth;
@@ -242,18 +244,19 @@ impl super::Solver for Solver {
             .map(|(i, _)| i)
             .collect::<VecDeque<_>>();
 
-        let mut visited = HashSet::new();
+        let mut visited = [false; MAX_NODE + 1];
         for &node in &queue {
-            visited.insert(node);
+            visited[node] = true;
         }
 
         while queue.len() > 1 {
             for _ in 0..queue.len() {
                 let node = queue.pop_front().unwrap();
                 for &child_node in &graph[node] {
-                    if !visited.insert(child_node) {
+                    if visited[child_node] {
                         continue;
                     }
+                    visited[child_node] = true;
 
                     queue.push_back(child_node);
                 }
