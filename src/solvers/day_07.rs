@@ -125,16 +125,22 @@ fn gaussian_elimination(
     }
 }
 
-/// Extracts the coordinates from a string.
-fn extract_coordinates(coords: &str) -> InputFileResult<[i32; 2]> {
+/// Extracts the coordinates from a string as a [`ComplexNumber`].
+///
+/// Errors:
+///
+/// IO errors from parsing input.
+fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
     let parts = coords
         .split(",")
         .map(|x| x.parse().map_err(InputFileError::from))
         .collect::<InputFileResult<Vec<i32>>>()?;
 
-    parts.try_into().map_err(|_| {
+    let [x, y] = parts.try_into().map_err(|_| {
         InputFileError::InvalidInput(format!("Could not extract coords from: {}", coords))
-    })
+    })?;
+
+    Ok(ComplexNumber::new(x as _, y as _))
 }
 
 /// Day 7 solver.
@@ -156,20 +162,16 @@ impl super::Solver for Solver {
 
             let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => {
-                    let [x, y] = extract_coordinates(coords)?;
-
                     let mut row = HashMap::new();
                     row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(String::new(), ComplexNumber::new(x as _, y as _));
+                    row.insert(String::new(), extract_coordinates(coords)?);
                     row
                 }
                 [symbol, _, delta, _, node] => {
-                    let [d_x, d_y] = extract_coordinates(delta)?;
-
                     let mut row = HashMap::new();
                     row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
                     row.insert(node.to_string(), ComplexNumber::new(-1.0, 0.0));
-                    row.insert(String::new(), ComplexNumber::new(d_x as _, d_y as _));
+                    row.insert(String::new(), extract_coordinates(delta)?);
                     row
                 }
                 [symbol, _, "between", node_a, _, node_b] => {
@@ -224,20 +226,16 @@ impl super::Solver for Solver {
 
             let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => {
-                    let [x, y] = extract_coordinates(coords)?;
-
                     let mut row = HashMap::new();
                     row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
-                    row.insert(String::new(), ComplexNumber::new(x as _, y as _));
+                    row.insert(String::new(), extract_coordinates(coords)?);
                     row
                 }
                 [symbol, _, delta, _, node] => {
-                    let [d_x, d_y] = extract_coordinates(delta)?;
-
                     let mut row = HashMap::new();
                     row.insert(symbol.to_string(), ComplexNumber::new(1.0, 0.0));
                     row.insert(node.to_string(), ComplexNumber::new(-1.0, 0.0));
-                    row.insert(String::new(), ComplexNumber::new(d_x as _, d_y as _));
+                    row.insert(String::new(), extract_coordinates(delta)?);
                     row
                 }
                 [symbol, _, "between", node_a, _, node_b] => {
