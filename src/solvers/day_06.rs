@@ -102,9 +102,12 @@ fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<BidirectionalGraph>
     Ok(graph)
 }
 
-fn solve_part_2(
+/// A generic solution to part 2 that allows anchors and target nodes to be passed.
+///
+/// The is used as the test example requires separate anchor and target node values.
+fn generic_solve_part_2(
     graph: &BidirectionalGraph,
-    anchors: [(i32, i32); 3],
+    anchor_absolute_coordinates: [(i32, i32); 3],
     target_node: usize,
 ) -> Result<String> {
     let num_points = graph.len();
@@ -199,7 +202,7 @@ fn solve_part_2(
         (new_x, new_y)
     };
 
-    let relative_coordinates = (1..=3)
+    let anchor_relative_coordinates = (1..=3)
         .map(|node| {
             get_relative_coordinate(corner_1_to_anchors[node - 1], corner_2_to_anchors[node - 1])
         })
@@ -216,26 +219,27 @@ fn solve_part_2(
         |(x, y)| (-y, -x),
     ];
 
-    for transformation in transformations {
-        let (x, y) = anchors[0];
-        let (new_x, new_y) = transformation(relative_coordinates[0]);
-        let d_x = new_x - x;
-        let d_y = new_y - y;
+    for transform in transformations {
+        let (x, y) = anchor_absolute_coordinates[0];
+        let (relative_x, relative_y) = transform(anchor_relative_coordinates[0]);
+        let abs_to_rel_x = relative_x - x;
+        let abs_to_rel_y = relative_y - y;
 
-        if anchors.iter().zip(relative_coordinates.iter()).skip(1).all(
-            |(abs_coords, relative_coords)| {
-                let relative_coords = transformation(*relative_coords);
-                (abs_coords.0 + d_x, abs_coords.1 + d_y) == relative_coords
-            },
-        ) {
-            let (x, y) = transformation(get_relative_coordinate(
+        if anchor_absolute_coordinates
+            .iter()
+            .zip(anchor_relative_coordinates.iter())
+            .skip(1)
+            .all(|(&(x, y), relative_coords)| {
+                let relative_coords = transform(*relative_coords);
+                (x + abs_to_rel_x, y + abs_to_rel_y) == relative_coords
+            })
+        {
+            let (x, y) = transform(get_relative_coordinate(
                 corner_1_to_target,
                 corner_2_to_target,
             ));
-            let result_x = x - d_x;
-            let result_y = y - d_y;
 
-            return Ok(format!("{},{}", result_x, result_y));
+            return Ok(format!("{},{}", x - abs_to_rel_x, y - abs_to_rel_y));
         }
     }
 
@@ -322,7 +326,7 @@ where
         let graph = self.get_or_make_graph()?;
 
         let anchors = [(47, 30), (29, 59), (56, 35)];
-        solve_part_2(&graph, anchors, 2026)
+        generic_solve_part_2(&graph, anchors, 2026)
     }
 }
 
@@ -374,7 +378,7 @@ mod tests {
         let mut reader = io::Cursor::new(input);
         let graph = make_graph(&mut reader).expect("Graph should be valid.");
 
-        let result = solve_part_2(&graph, [(11, 20), (10, 22), (12, 20)], 7)
+        let result = generic_solve_part_2(&graph, [(11, 20), (10, 22), (12, 20)], 7)
             .expect("Solver should not fail.");
         assert_eq!(expected, result);
     }
