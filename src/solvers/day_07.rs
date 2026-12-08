@@ -141,6 +141,65 @@ fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
     Ok(ComplexNumber::new(x as _, y as _))
 }
 
+/// Gets the row reductions from the input.
+fn get_row_reductions<R: BufRead>(
+    reader: &mut R,
+) -> Result<HashMap<String, HashMap<String, ComplexNumber>>> {
+    let mut row_reductions = HashMap::new();
+
+    for line in reader.lines() {
+        let line = line.map_err(InputFileError::from)?;
+        if line.is_empty() {
+            continue;
+        }
+
+        let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+            [symbol, _, "at", coords] => HashMap::from([
+                (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                (String::new(), extract_coordinates(coords)?),
+            ]),
+            [symbol, _, delta, _, node] => HashMap::from([
+                (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                (node.to_string(), ComplexNumber::new(-1.0, 0.0)),
+                (String::new(), extract_coordinates(delta)?),
+            ]),
+            [symbol, _, "between", node_a, _, node_b] => HashMap::from([
+                (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
+                (node_a.to_string(), ComplexNumber::new(-0.5, 0.0)),
+                (node_b.to_string(), ComplexNumber::new(-0.5, 0.0)),
+                (String::new(), ComplexNumber::new(0.0, 0.0)),
+            ]),
+            _ => Err(InputFileError::from(
+                format!("Invalid input line: {}", line).as_str(),
+            ))?,
+        };
+
+        for (pivot_point, pivot_row) in &row_reductions {
+            gaussian_elimination(&mut row, pivot_row, pivot_point);
+        }
+
+        if let Some(pivot_point) = row
+            .iter()
+            .filter(|(symbol, location)| !symbol.is_empty() && location.magnitude_squared() > 1e-9)
+            .map(|(symbol, _)| symbol.clone())
+            .next()
+        {
+            let c = row[&pivot_point];
+            for value in row.values_mut() {
+                *value /= c;
+            }
+
+            for target_row in row_reductions.values_mut() {
+                gaussian_elimination(target_row, &row, &pivot_point);
+            }
+
+            row_reductions.insert(pivot_point, row);
+        }
+    }
+
+    Ok(row_reductions)
+}
+
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
@@ -165,59 +224,7 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        let mut rows = HashMap::new();
-
-        for line in self.reader.by_ref().lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-                [symbol, _, "at", coords] => HashMap::from([
-                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                    (String::new(), extract_coordinates(coords)?),
-                ]),
-                [symbol, _, delta, _, node] => HashMap::from([
-                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                    (node.to_string(), ComplexNumber::new(-1.0, 0.0)),
-                    (String::new(), extract_coordinates(delta)?),
-                ]),
-                [symbol, _, "between", node_a, _, node_b] => HashMap::from([
-                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                    (node_a.to_string(), ComplexNumber::new(-0.5, 0.0)),
-                    (node_b.to_string(), ComplexNumber::new(-0.5, 0.0)),
-                    (String::new(), ComplexNumber::new(0.0, 0.0)),
-                ]),
-                _ => Err(InputFileError::from(
-                    format!("Invalid input line: {}", line).as_str(),
-                ))?,
-            };
-
-            for (pivot_point, pivot_row) in &rows {
-                gaussian_elimination(&mut row, pivot_row, pivot_point);
-            }
-
-            if let Some(pivot_point) = row
-                .iter()
-                .filter(|(symbol, location)| {
-                    !symbol.is_empty() && location.magnitude_squared() > 1e-9
-                })
-                .map(|(symbol, _)| symbol.clone())
-                .next()
-            {
-                let c = row[&pivot_point];
-                for value in row.values_mut() {
-                    *value /= c;
-                }
-
-                for target_row in rows.values_mut() {
-                    gaussian_elimination(target_row, &row, &pivot_point);
-                }
-
-                rows.insert(pivot_point, row);
-            }
-        }
+        let rows = get_row_reductions(&mut self.reader)?;
 
         let result = rows["SHOVEL"][&String::new()];
 
@@ -225,59 +232,7 @@ where
     }
 
     fn part_2(&mut self) -> Result<String> {
-        let mut rows = HashMap::new();
-
-        for line in self.reader.by_ref().lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-                [symbol, _, "at", coords] => HashMap::from([
-                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                    (String::new(), extract_coordinates(coords)?),
-                ]),
-                [symbol, _, delta, _, node] => HashMap::from([
-                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                    (node.to_string(), ComplexNumber::new(-1.0, 0.0)),
-                    (String::new(), extract_coordinates(delta)?),
-                ]),
-                [symbol, _, "between", node_a, _, node_b] => HashMap::from([
-                    (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                    (node_a.to_string(), ComplexNumber::new(-0.5, 0.0)),
-                    (node_b.to_string(), ComplexNumber::new(-0.5, 0.0)),
-                    (String::new(), ComplexNumber::new(0.0, 0.0)),
-                ]),
-                _ => Err(InputFileError::from(
-                    format!("Invalid input line: {}", line).as_str(),
-                ))?,
-            };
-
-            for (pivot_point, pivot_row) in &rows {
-                gaussian_elimination(&mut row, pivot_row, pivot_point);
-            }
-
-            if let Some(pivot_point) = row
-                .iter()
-                .filter(|(symbol, location)| {
-                    !symbol.is_empty() && location.magnitude_squared() > 1e-9
-                })
-                .map(|(symbol, _)| symbol.clone())
-                .next()
-            {
-                let c = row[&pivot_point];
-                for value in row.values_mut() {
-                    *value /= c;
-                }
-
-                for target_row in rows.values_mut() {
-                    gaussian_elimination(target_row, &row, &pivot_point);
-                }
-
-                rows.insert(pivot_point, row);
-            }
-        }
+        let rows = get_row_reductions(&mut self.reader)?;
 
         let result = rows["X"][&String::new()];
 
