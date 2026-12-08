@@ -105,7 +105,8 @@ fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
             result[offset] = seed.as_bytes()[current_index - 1];
         }
 
-        Ok(String::from_utf8(result).unwrap())
+        Ok(String::from_utf8(result)
+            .expect("Result is built from input seed, which should be valid ASCII characters."))
     }
 }
 
