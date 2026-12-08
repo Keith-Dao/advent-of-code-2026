@@ -144,7 +144,7 @@ fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
 /// Gets the row reductions from the input.
 fn get_row_reductions<R: BufRead>(
     reader: &mut R,
-) -> Result<HashMap<String, HashMap<String, ComplexNumber>>> {
+) -> InputFileResult<HashMap<String, HashMap<String, ComplexNumber>>> {
     let mut row_reductions = HashMap::new();
 
     for line in reader.lines() {
@@ -203,6 +203,27 @@ fn get_row_reductions<R: BufRead>(
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
+    row_reductions: Option<HashMap<String, HashMap<String, ComplexNumber>>>,
+}
+
+impl<R: BufRead> Solver<R> {
+    /// Gets the row reductions or makes it if it has not been created.
+    ///
+    /// Errors:
+    ///
+    /// See [`get_row_reductions`].
+    fn get_or_make_row_reductions(
+        &mut self,
+    ) -> InputFileResult<&HashMap<String, HashMap<String, ComplexNumber>>> {
+        if self.row_reductions.is_none() {
+            self.row_reductions = Some(get_row_reductions(&mut self.reader)?);
+        }
+
+        Ok(self
+            .row_reductions
+            .as_ref()
+            .expect("Row reduction was just created."))
+    }
 }
 
 impl<R> super::Solver<R> for Solver<R>
@@ -210,7 +231,10 @@ where
     R: BufRead + Seek,
 {
     fn new(reader: R) -> Self {
-        Self { reader }
+        Self {
+            reader,
+            row_reductions: None,
+        }
     }
 
     fn reset_reader(&mut self) -> InputFileResult<()> {
@@ -224,7 +248,7 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        let rows = get_row_reductions(&mut self.reader)?;
+        let rows = self.get_or_make_row_reductions()?;
 
         let result = rows["SHOVEL"][&String::new()];
 
@@ -232,7 +256,7 @@ where
     }
 
     fn part_2(&mut self) -> Result<String> {
-        let rows = get_row_reductions(&mut self.reader)?;
+        let rows = self.get_or_make_row_reductions()?;
 
         let result = rows["X"][&String::new()];
 
