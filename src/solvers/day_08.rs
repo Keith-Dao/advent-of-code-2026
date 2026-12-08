@@ -77,12 +77,29 @@ fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
         for offset in 0..length {
             let mut current_index = start + offset;
             while current_index > seed.len() {
-                let step_number = (((1.0 + 8.0 * (current_index - seed.len()) as f32).sqrt() - 1.0)
-                    / 2.0)
-                    .ceil() as usize;
-
+                // The total length of the string after x steps is:
+                // n + x * (x + 1) / 2
+                //
+                // Since the sequence is reversed, the last character inserted in step S is the same
+                // character at index S i.e. c_(total length of string after S steps) = c_(S). This
+                // also means the (S - j)th character inserted in step S is the (S + j)th character
+                // in the full string.
+                //
+                // The step number an index is inserted in is given by:
+                // S = ceil((-1 + sqrt(1 + 8 * (i - n))) / 2)
+                //
+                // To avoid using floats, use the property that:
+                // ceil(sqrt(x)) = floor(sqrt(x - 1)) + 1 => isqrt(x - 1) + 1
+                //
+                // Applying the above,
+                // S = ceil((-1 + isqrt(8 * (i - n)) + 1) / 2)
+                //   = ceil(isqrt(8 * (i - n)) / 2)
+                //   = (isqrt(8 * (i - n)) + 1) / 2 # Using integer division here.
+                let step_number = ((8 * (current_index - seed.len())).isqrt() + 1) / 2;
+                let last_inserted_index_after_steps =
+                    seed.len() + step_number * (step_number + 1) / 2;
                 let delta_from_step_sequence_start =
-                    seed.len() + step_number * (step_number + 1) / 2 - current_index;
+                    last_inserted_index_after_steps - current_index;
 
                 current_index = step_number + delta_from_step_sequence_start;
             }
