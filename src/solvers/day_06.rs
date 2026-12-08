@@ -105,14 +105,17 @@ fn solve_part_2(
     let num_points = graph.len();
     let side_length = num_points.isqrt() as i32;
 
-    let corners = graph
+    let mut corner_1 = 0;
+    let mut corner_2 = 0;
+    let mut is_corner = [false; MAX_NODE + 1];
+    for corner in graph
         .iter()
         .filter(|(_, nodes)| nodes.len() == CORNER_DEGREES)
         .map(|(i, _)| i)
-        .collect::<Vec<_>>();
-
-    let corner_1 = corners[0];
-    let mut corner_2 = 0;
+    {
+        is_corner[corner] = true;
+        corner_1 = corner;
+    }
 
     let mut queue = VecDeque::from([corner_1]);
     let mut corner_1_to_anchors = [0; 3];
@@ -141,7 +144,7 @@ fn solve_part_2(
                     corner_1_to_target = depth;
                 }
 
-                if corner_2 == 0 && corners.contains(&next_node) {
+                if corner_2 == 0 && is_corner[next_node] {
                     corner_2 = next_node;
                 }
 
