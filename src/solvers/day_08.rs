@@ -1,8 +1,6 @@
 //! The day 8 solver.
 
-#![allow(unused)]
-
-use super::{InputFileError, InputFileResult, Result};
+use super::{InputFileResult, Result};
 use std::io::{BufRead, Seek, SeekFrom};
 
 /// The input values.
