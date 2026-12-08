@@ -290,15 +290,15 @@ where
     fn part_1(&mut self) -> Result<String> {
         let graph = self.get_or_make_graph()?;
 
-        let mut queue = graph
+        let mut queue = VecDeque::with_capacity(MAX_NODE);
+        let mut visited = [false; MAX_NODE + 1];
+        for node in graph
             .iter()
             .filter(|(_, next_nodes)| next_nodes.len() == CORNER_DEGREES)
             .map(|(i, _)| i)
-            .collect::<VecDeque<_>>();
-
-        let mut visited = [false; MAX_NODE + 1];
-        for &node in &queue {
+        {
             visited[node] = true;
+            queue.push_back(node);
         }
 
         while queue.len() > 1 {
