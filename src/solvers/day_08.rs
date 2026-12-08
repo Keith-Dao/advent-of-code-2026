@@ -122,7 +122,7 @@ where
     }
 
     fn reset_reader(&mut self) -> InputFileResult<()> {
-        self.reader.seek(SeekFrom::Start(0));
+        self.reader.seek(SeekFrom::Start(0))?;
 
         Ok(())
     }
