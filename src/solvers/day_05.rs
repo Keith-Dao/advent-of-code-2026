@@ -1,7 +1,7 @@
 //! The day 5 solver.
 
 use super::{InputFileError, InputFileResult, Result};
-use std::io::BufRead;
+use std::io::{BufRead, Seek, SeekFrom};
 use std::mem;
 use std::result;
 use std::vec;
@@ -91,6 +91,10 @@ fn apply_button(button: &Button, current: i32) -> i32 {
         Button::Multiply(x) => current * x,
         Button::Divide(x) => current / x,
         Button::Replace(initial, replacement) => {
+            if current == initial {
+                return replacement;
+            }
+
             let mut mask = 1;
             let mut result = 0;
             let mut current = current;
@@ -155,15 +159,30 @@ impl<const N: usize> IntoIterator for BitSet<N> {
 }
 
 /// Day 5 solver.
-pub struct Solver;
+pub struct Solver<R> {
+    reader: R,
+}
 
-impl super::Solver for Solver {
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0))?;
+
+        Ok(())
+    }
+
     fn day() -> u8 {
         5
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let buttons = get_buttons(reader)?;
+    fn part_1(&mut self) -> Result<String> {
+        let buttons = get_buttons(&mut self.reader)?;
 
         const MAX_VALUE: usize = 1_000;
         let mut seen = BitSet::<MAX_VALUE>::new();
@@ -191,8 +210,8 @@ impl super::Solver for Solver {
         Ok(seen.into_iter().sum::<i32>().to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let buttons = get_buttons(reader)?;
+    fn part_2(&mut self) -> Result<String> {
+        let buttons = get_buttons(&mut self.reader)?;
 
         const MAX_VALUE: usize = 10_000;
         let mut seen = BitSet::<MAX_VALUE>::new();
@@ -242,9 +261,11 @@ mod tests {
         "4268"
     )]
     fn test_part_1(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_1().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 
@@ -256,9 +277,11 @@ mod tests {
         "35332647",
     )]
     fn test_part_2(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_2(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_2().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 }

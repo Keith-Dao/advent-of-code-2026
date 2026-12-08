@@ -1,7 +1,7 @@
 //! Solver infrastructure.
 
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Seek};
 use std::num::ParseIntError;
 use std::path::Path;
 use std::result;
@@ -77,53 +77,59 @@ impl From<InputFileError> for Error {
 type Result<T> = result::Result<T, Error>;
 
 /// Base trait implemented by each day's solver.
-pub trait Solver {
+pub trait Solver<R: BufRead + Seek> {
+    /// Creates a new solver from a reader.
+    fn new(reader: R) -> Self;
+
+    /// Resets the reader.
+    fn reset_reader(&mut self) -> InputFileResult<()>;
+
     /// Returns the day being solved.
     fn day() -> u8;
 
     /// Solves part 1 of the puzzle.
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String>;
+    fn part_1(&mut self) -> Result<String>;
 
     /// Solves part 2 of the puzzle.
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String>;
+    fn part_2(&mut self) -> Result<String>;
 }
 
 /// Runs both parts of a given solver and prints the results using the input file in `input_dir`.
 ///
 /// The input for a given day must be named `"day_{day_num}.txt"`, where `day_num` is the day number left padded with 0
 /// to two characters. For example, day one will be `"day_01.txt"` and day ten will be `"day_10.txt"`.
-pub fn full_solve<T: Solver>(input_dir: &Path) -> Result<()> {
+pub fn full_solve<T: Solver<BufReader<File>>>(input_dir: &Path) -> Result<()> {
     let day = T::day();
     println!("Day: {}", day);
 
     let input_path = input_dir.join(format!("day_{day:0>2}.txt"));
-
     let file = File::open(&input_path).map_err(InputFileError::from)?;
-    let mut reader = BufReader::new(file);
-    println!("Part 1: {}", T::part_1(&mut reader)?);
+    let reader = BufReader::new(file);
 
-    reader
-        .seek(SeekFrom::Start(0))
-        .map_err(InputFileError::from)?;
-    println!("Part 2: {}", T::part_2(&mut reader)?);
+    let mut solver = T::new(reader);
+
+    println!("Part 1: {}", solver.part_1()?);
+
+    solver.reset_reader()?;
+    println!("Part 2: {}", solver.part_2()?);
 
     Ok(())
 }
 
 /// Registry of all available day solvers.
 const SOLVERS: &[fn(&Path) -> Result<()>] = &[
-    full_solve::<day_01::Solver>,
-    full_solve::<day_02::Solver>,
-    full_solve::<day_03::Solver>,
-    full_solve::<day_04::Solver>,
-    full_solve::<day_05::Solver>,
-    full_solve::<day_06::Solver>,
-    full_solve::<day_07::Solver>,
-    full_solve::<day_08::Solver>,
-    full_solve::<day_09::Solver>,
-    full_solve::<day_10::Solver>,
-    full_solve::<day_11::Solver>,
-    full_solve::<day_12::Solver>,
+    full_solve::<day_01::Solver<BufReader<File>>>,
+    full_solve::<day_02::Solver<BufReader<File>>>,
+    full_solve::<day_03::Solver<BufReader<File>>>,
+    full_solve::<day_04::Solver<BufReader<File>>>,
+    full_solve::<day_05::Solver<BufReader<File>>>,
+    full_solve::<day_06::Solver<BufReader<File>>>,
+    full_solve::<day_07::Solver<BufReader<File>>>,
+    full_solve::<day_08::Solver<BufReader<File>>>,
+    full_solve::<day_09::Solver<BufReader<File>>>,
+    full_solve::<day_10::Solver<BufReader<File>>>,
+    full_solve::<day_11::Solver<BufReader<File>>>,
+    full_solve::<day_12::Solver<BufReader<File>>>,
 ];
 
 /// Runs the solver for the specified `day` using the inputs from `input_dir`.

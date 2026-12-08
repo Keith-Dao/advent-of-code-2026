@@ -1,7 +1,7 @@
 //! The day 4 solver.
 
-use super::{InputFileError, Result};
-use std::io::BufRead;
+use super::{InputFileError, InputFileResult, Result};
+use std::io::{BufRead, Seek, SeekFrom};
 
 /// The wildcard symbol.
 const WILDCARD: u8 = b'?';
@@ -37,17 +37,32 @@ fn get_smallest_repeating_pattern_length(barcode: &str, pattern: &mut [u8]) -> u
 }
 
 /// Day 4 solver.
-pub struct Solver;
+pub struct Solver<R> {
+    reader: R,
+}
 
-impl super::Solver for Solver {
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0))?;
+
+        Ok(())
+    }
+
     fn day() -> u8 {
         4
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
+    fn part_1(&mut self) -> Result<String> {
         let mut result = 0;
         let mut pattern = vec![];
-        for line in reader.lines() {
+        for line in self.reader.by_ref().lines() {
             let line = line.map_err(InputFileError::from)?;
             if line.is_empty() {
                 continue;
@@ -62,9 +77,9 @@ impl super::Solver for Solver {
         Ok(result.to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
+    fn part_2(&mut self) -> Result<String> {
         let mut barcode = String::new();
-        for line in reader.lines() {
+        for line in self.reader.by_ref().lines() {
             let line = line.map_err(InputFileError::from)?;
             if line.is_empty() {
                 continue;
@@ -101,9 +116,11 @@ mod tests {
         "16"
     )]
     fn test_part_1(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_1().expect("Solver should not fail.");
+
         assert_eq!(expected, result);
     }
 
@@ -128,9 +145,10 @@ mod tests {
         "16",
     )]
     fn test_part_2(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_2(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_2().expect("Solver should not fail.");
         assert_eq!(expected, result);
     }
 }
