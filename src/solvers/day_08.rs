@@ -8,7 +8,7 @@ use std::io::{BufRead, Seek, SeekFrom};
 /// Solver with an optional start offset.
 fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
     {
-        let mut buffer = String::new();
+        let mut buffer = String::with_capacity(25);
         if reader
             .read_line(&mut buffer)
             .map_err(InputFileError::from)?
