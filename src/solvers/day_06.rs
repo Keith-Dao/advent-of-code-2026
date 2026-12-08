@@ -77,9 +77,12 @@ impl Index<usize> for BidirectionalGraph {
 /// - The node values could not parsed into a number.
 fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<BidirectionalGraph> {
     let mut graph = BidirectionalGraph::new();
-    for line in reader.lines() {
-        let line = line?;
+
+    let mut buffer = String::with_capacity(100);
+    while reader.read_line(&mut buffer)? > 0 {
+        let line = buffer.trim_end();
         if line.is_empty() {
+            buffer.clear();
             continue;
         }
 
@@ -92,6 +95,8 @@ fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<BidirectionalGraph>
             let next_node = next_node.parse()?;
             graph.insert(node, next_node);
         }
+
+        buffer.clear();
     }
 
     Ok(graph)
