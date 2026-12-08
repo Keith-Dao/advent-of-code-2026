@@ -91,6 +91,10 @@ fn apply_button(button: &Button, current: i32) -> i32 {
         Button::Multiply(x) => current * x,
         Button::Divide(x) => current / x,
         Button::Replace(initial, replacement) => {
+            if current == initial {
+                return replacement;
+            }
+
             let mut mask = 1;
             let mut result = 0;
             let mut current = current;
