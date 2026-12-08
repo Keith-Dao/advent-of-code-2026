@@ -71,12 +71,12 @@ fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
             length,
         } = parse_input(reader)?;
         let start = start + start_offset;
+        let n = seed.len();
 
         let mut result = vec![0u8; length];
-
         for offset in 0..length {
             let mut current_index = start + offset;
-            while current_index > seed.len() {
+            while current_index > n {
                 // The total length of the string after x steps is:
                 // n + x * (x + 1) / 2
                 //
@@ -95,13 +95,11 @@ fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
                 // S = ceil((-1 + isqrt(8 * (i - n)) + 1) / 2)
                 //   = ceil(isqrt(8 * (i - n)) / 2)
                 //   = (isqrt(8 * (i - n)) + 1) / 2 # Using integer division here.
-                let step_number = ((8 * (current_index - seed.len())).isqrt() + 1) / 2;
-                let last_inserted_index_after_steps =
-                    seed.len() + step_number * (step_number + 1) / 2;
-                let delta_from_step_sequence_start =
-                    last_inserted_index_after_steps - current_index;
+                let step_number = ((8 * (current_index - n)).isqrt() + 1) / 2;
+                let length_after_step = n + step_number * (step_number + 1) / 2;
+                let step_sequence_offset = length_after_step - current_index;
 
-                current_index = step_number + delta_from_step_sequence_start;
+                current_index = step_number + step_sequence_offset;
             }
 
             result[offset] = seed.as_bytes()[current_index - 1];
