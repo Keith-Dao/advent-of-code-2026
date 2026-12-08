@@ -83,14 +83,12 @@ fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<BidirectionalGraph>
             continue;
         }
 
-        let [node, child_nodes] = line
-            .split("-")
-            .collect::<Vec<_>>()
-            .try_into()
-            .expect("Input should have exactly one '-'.");
+        let Some((node, next_nodes)) = line.split_once("-") else {
+            Err("Input should have exactly one '-'.")?
+        };
 
         let node = node.parse()?;
-        for next_node in child_nodes.split(",") {
+        for next_node in next_nodes.split(",") {
             let next_node = next_node.parse()?;
             graph.insert(node, next_node);
         }
