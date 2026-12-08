@@ -131,14 +131,12 @@ fn gaussian_elimination(
 ///
 /// IO errors from parsing input.
 fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
-    let parts = coords
-        .split(",")
-        .map(|x| x.parse().map_err(InputFileError::from))
-        .collect::<InputFileResult<Vec<i32>>>()?;
+    let Some((x, y)) = coords.split_once(',') else {
+        Err(format!("Could not extract coordinates from: {}", coords).as_str())?
+    };
 
-    let [x, y] = parts.try_into().map_err(|_| {
-        InputFileError::InvalidInput(format!("Could not extract coords from: {}", coords))
-    })?;
+    let x = x.parse::<i32>()?;
+    let y = y.parse::<i32>()?;
 
     Ok(ComplexNumber::new(x as _, y as _))
 }
