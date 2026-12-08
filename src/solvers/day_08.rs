@@ -5,71 +5,72 @@
 use super::{InputFileError, InputFileResult, Result};
 use std::io::{BufRead, Seek, SeekFrom};
 
+/// The input values.
+struct Input {
+    seed: String,
+    start: usize,
+    length: usize,
+}
+
+/// Parse the input for the provided values.
+fn parse_input<R: BufRead>(reader: &mut R) -> InputFileResult<Input> {
+    let mut buffer = String::with_capacity(25);
+
+    if reader.read_line(&mut buffer)? == 0 {
+        Err("Missing seed line.")?
+    }
+
+    let seed = buffer
+        .split(": ")
+        .skip(1)
+        .next()
+        .ok_or("Missing seed.")?
+        .trim()
+        .to_string();
+
+    buffer.clear();
+    if reader.read_line(&mut buffer)? == 0 {
+        Err("Missing position start line.")?
+    }
+
+    let start = buffer
+        .split(": ")
+        .skip(1)
+        .next()
+        .ok_or("Missing start position.")?
+        .trim()
+        .parse::<usize>()?;
+
+    buffer.clear();
+    if reader.read_line(&mut buffer)? == 0 {
+        Err("Missing length line.")?
+    }
+
+    let length = buffer
+        .split(": ")
+        .skip(1)
+        .next()
+        .ok_or("Missing length.")?
+        .trim()
+        .parse::<usize>()?;
+    buffer.clear();
+
+    Ok(Input {
+        seed,
+        start,
+        length,
+    })
+}
+
 /// Solver with an optional start offset.
 fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
     {
-        let mut buffer = String::with_capacity(25);
-        if reader
-            .read_line(&mut buffer)
-            .map_err(InputFileError::from)?
-            == 0
-        {
-            Err(InputFileError::InvalidInput(
-                "Missing seed line.".to_string(),
-            ))?
-        }
-
-        let seed = buffer
-            .split(": ")
-            .skip(1)
-            .next()
-            .ok_or(InputFileError::InvalidInput("Missing seed.".to_string()))?
-            .trim()
-            .to_string();
-
-        buffer.clear();
-        if reader
-            .read_line(&mut buffer)
-            .map_err(InputFileError::from)?
-            == 0
-        {
-            Err(InputFileError::InvalidInput(
-                "Missing position start line.".to_string(),
-            ))?
-        }
-
-        let start = buffer
-            .split(": ")
-            .skip(1)
-            .next()
-            .ok_or(InputFileError::InvalidInput(
-                "Missing start position.".to_string(),
-            ))?
-            .trim()
-            .parse::<usize>()
-            .map_err(InputFileError::from)?
-            + start_offset;
-
-        buffer.clear();
-        if reader
-            .read_line(&mut buffer)
-            .map_err(InputFileError::from)?
-            == 0
-        {
-            Err(InputFileError::InvalidInput(
-                "Missing length line.".to_string(),
-            ))?
-        }
-
-        let length = buffer
-            .split(": ")
-            .skip(1)
-            .next()
-            .ok_or(InputFileError::InvalidInput("Missing length.".to_string()))?
-            .trim()
-            .parse::<usize>()
-            .map_err(InputFileError::from)?;
-        buffer.clear();
+        let Input {
+            seed,
+            start,
+            length,
+        } = parse_input(reader)?;
+        let start = start + start_offset;
 
         let mut result = vec![0u8; length];
 
