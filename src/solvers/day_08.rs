@@ -14,39 +14,58 @@ fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
             .map_err(InputFileError::from)?
             == 0
         {
-            Err(InputFileError::InvalidInput("Invalid input".to_string()))?
+            Err(InputFileError::InvalidInput(
+                "Missing seed line.".to_string(),
+            ))?
         }
 
-        let seed = buffer.split(": ").skip(1).next().unwrap();
-        let seed = seed.trim().to_string();
-        buffer.clear();
+        let seed = buffer
+            .split(": ")
+            .skip(1)
+            .next()
+            .ok_or(InputFileError::InvalidInput("Missing seed.".to_string()))?
+            .trim()
+            .to_string();
 
+        buffer.clear();
         if reader
             .read_line(&mut buffer)
             .map_err(InputFileError::from)?
             == 0
         {
-            Err(InputFileError::InvalidInput("Invalid input".to_string()))?
+            Err(InputFileError::InvalidInput(
+                "Missing position start line.".to_string(),
+            ))?
         }
 
-        let start = buffer.split(": ").skip(1).next().unwrap();
-        let start = start
+        let start = buffer
+            .split(": ")
+            .skip(1)
+            .next()
+            .ok_or(InputFileError::InvalidInput(
+                "Missing start position.".to_string(),
+            ))?
             .trim()
             .parse::<usize>()
             .map_err(InputFileError::from)?
             + start_offset;
-        buffer.clear();
 
+        buffer.clear();
         if reader
             .read_line(&mut buffer)
             .map_err(InputFileError::from)?
             == 0
         {
-            Err(InputFileError::InvalidInput("Invalid input".to_string()))?
+            Err(InputFileError::InvalidInput(
+                "Missing length line.".to_string(),
+            ))?
         }
 
-        let length = buffer.split(": ").skip(1).next().unwrap();
-        let length = length
+        let length = buffer
+            .split(": ")
+            .skip(1)
+            .next()
+            .ok_or(InputFileError::InvalidInput("Missing length.".to_string()))?
             .trim()
             .parse::<usize>()
             .map_err(InputFileError::from)?;
