@@ -5,33 +5,11 @@
 use super::{InputFileError, InputFileResult, Result};
 use std::io::{BufRead, Seek, SeekFrom};
 
-/// Day 8 solver.
-pub struct Solver<R> {
-    reader: R,
-}
-
-impl<R> super::Solver<R> for Solver<R>
-where
-    R: BufRead + Seek,
-{
-    fn new(reader: R) -> Self {
-        Self { reader }
-    }
-
-    fn reset_reader(&mut self) -> InputFileResult<()> {
-        self.reader.seek(SeekFrom::Start(0));
-
-        Ok(())
-    }
-
-    fn day() -> u8 {
-        8
-    }
-
-    fn part_1(&mut self) -> Result<String> {
+/// Solver with an optional start offset.
+fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
+    {
         let mut buffer = String::new();
-        if self
-            .reader
+        if reader
             .read_line(&mut buffer)
             .map_err(InputFileError::from)?
             == 0
@@ -43,8 +21,7 @@ where
         let seed = seed.trim().to_string();
         buffer.clear();
 
-        if self
-            .reader
+        if reader
             .read_line(&mut buffer)
             .map_err(InputFileError::from)?
             == 0
@@ -57,75 +34,10 @@ where
             .trim()
             .parse::<usize>()
             .map_err(InputFileError::from)?
-            - 1;
+            + start_offset;
         buffer.clear();
 
-        if self
-            .reader
-            .read_line(&mut buffer)
-            .map_err(InputFileError::from)?
-            == 0
-        {
-            Err(InputFileError::InvalidInput("Invalid input".to_string()))?
-        }
-
-        let length = buffer.split(": ").skip(1).next().unwrap();
-        let length = length
-            .trim()
-            .parse::<usize>()
-            .map_err(InputFileError::from)?;
-        buffer.clear();
-
-        let mut result = seed;
-        let mut step = 0;
-        while result.len() < start + length {
-            step += 1;
-            let segment = &result[step - 1..step * 2 - 1]
-                .chars()
-                .rev()
-                .collect::<String>();
-            result.push_str(segment);
-        }
-
-        Ok(result[start..start + length].to_string())
-    }
-
-    fn part_2(&mut self) -> Result<String> {
-        let mut buffer = String::new();
-        if self
-            .reader
-            .read_line(&mut buffer)
-            .map_err(InputFileError::from)?
-            == 0
-        {
-            Err(InputFileError::InvalidInput("Invalid input".to_string()))?
-        }
-
-        let seed = buffer.split(": ").skip(1).next().unwrap();
-        let seed = seed.trim().to_string();
-        buffer.clear();
-
-        if self
-            .reader
-            .read_line(&mut buffer)
-            .map_err(InputFileError::from)?
-            == 0
-        {
-            Err(InputFileError::InvalidInput("Invalid input".to_string()))?
-        }
-
-        let offset: usize = 10_000_0000_000_000;
-
-        let start = buffer.split(": ").skip(1).next().unwrap();
-        let start = start
-            .trim()
-            .parse::<usize>()
-            .map_err(InputFileError::from)?
-            + offset;
-        buffer.clear();
-
-        if self
-            .reader
+        if reader
             .read_line(&mut buffer)
             .map_err(InputFileError::from)?
             == 0
@@ -159,6 +71,39 @@ where
         }
 
         Ok(String::from_utf8(result).unwrap())
+    }
+}
+
+/// Day 8 solver.
+pub struct Solver<R> {
+    reader: R,
+}
+
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0));
+
+        Ok(())
+    }
+
+    fn day() -> u8 {
+        8
+    }
+
+    fn part_1(&mut self) -> Result<String> {
+        solve(&mut self.reader, 0)
+    }
+
+    fn part_2(&mut self) -> Result<String> {
+        let start_offset: usize = 10_000_0000_000_000;
+        solve(&mut self.reader, start_offset)
     }
 }
 
