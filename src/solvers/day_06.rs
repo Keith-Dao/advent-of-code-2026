@@ -69,6 +69,12 @@ impl Index<usize> for BidirectionalGraph {
 }
 
 /// Make graph from the input.
+///
+/// Errors:
+///
+/// Returns `Err` if :
+/// - The file does not exist or could not be read.
+/// - The node values could not parsed into a number.
 fn make_graph<R: BufRead>(reader: &mut R) -> InputFileResult<BidirectionalGraph> {
     let mut graph = BidirectionalGraph::new();
     for line in reader.lines() {
@@ -230,6 +236,25 @@ fn solve_part_2(
 /// Day 6 solver.
 pub struct Solver<R> {
     reader: R,
+    graph: Option<BidirectionalGraph>,
+}
+
+impl<R> Solver<R>
+where
+    R: BufRead,
+{
+    /// Gets the input graph or makes it if it hasn't been created.
+    ///
+    /// Errors:
+    ///
+    /// See [`make_graph`].
+    fn get_or_make_graph(&mut self) -> InputFileResult<&BidirectionalGraph> {
+        if self.graph.is_none() {
+            self.graph = Some(make_graph(&mut self.reader)?);
+        }
+
+        Ok(self.graph.as_ref().expect("Missing has already occurred."))
+    }
 }
 
 impl<R> super::Solver<R> for Solver<R>
@@ -237,7 +262,10 @@ where
     R: BufRead + Seek,
 {
     fn new(reader: R) -> Self {
-        Self { reader }
+        Self {
+            reader,
+            graph: None,
+        }
     }
 
     fn reset_reader(&mut self) -> InputFileResult<()> {
@@ -251,7 +279,7 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        let graph = make_graph(&mut self.reader)?;
+        let graph = self.get_or_make_graph()?;
 
         let mut queue = graph
             .iter()
@@ -282,7 +310,7 @@ where
     }
 
     fn part_2(&mut self) -> Result<String> {
-        let graph = make_graph(&mut self.reader)?;
+        let graph = self.get_or_make_graph()?;
 
         let anchors = [(47, 30), (29, 59), (56, 35)];
         solve_part_2(&graph, anchors, 2026)
