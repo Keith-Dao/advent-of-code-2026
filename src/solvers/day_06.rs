@@ -117,23 +117,25 @@ fn solve_part_2(
         corner_1 = corner;
     }
 
-    let mut queue = VecDeque::from([corner_1]);
     let mut corner_1_to_anchors = [0; 3];
     let mut corner_1_to_target = 0;
     let mut depth = 0;
     let mut anchors_reached = 0;
-    let mut seen = [false; MAX_NODE + 1];
-    seen[corner_1] = true;
+
+    let mut queue = VecDeque::with_capacity(MAX_NODE);
+    queue.push_back(corner_1);
+    let mut seen_by = [0; MAX_NODE + 1];
+    seen_by[corner_1] = 1;
     while !queue.is_empty() && (anchors_reached < 3 || corner_2 == 0 || corner_1_to_target == 0) {
         depth += 1;
         for _ in 0..queue.len() {
             let node = queue.pop_front().expect("Queue is not empty.");
 
             for &next_node in &graph[node] {
-                if seen[next_node] {
+                if seen_by[next_node] == 1 {
                     continue;
                 }
-                seen[next_node] = true;
+                seen_by[next_node] = 1;
 
                 if 1 <= next_node && next_node <= 3 {
                     corner_1_to_anchors[next_node as usize - 1] = depth;
@@ -153,23 +155,24 @@ fn solve_part_2(
         }
     }
 
-    let mut queue = VecDeque::from([corner_2]);
     let mut corner_2_to_anchors = [0; 3];
     let mut corner_2_to_target = 0;
     let mut depth = 0;
     let mut anchors_reached = 0;
-    let mut seen = [false; MAX_NODE + 1];
-    seen[corner_2] = true;
+
+    queue.clear();
+    queue.push_back(corner_2);
+    seen_by[corner_2] = 2;
     while !queue.is_empty() && (anchors_reached < 3 || corner_2_to_target == 0) {
         depth += 1;
         for _ in 0..queue.len() {
             let node = queue.pop_front().expect("Queue is not empty.");
 
             for &next_node in &graph[node] {
-                if seen[next_node] {
+                if seen_by[next_node] == 2 {
                     continue;
                 }
-                seen[next_node] = true;
+                seen_by[next_node] = 2;
 
                 if 1 <= next_node && next_node <= 3 {
                     corner_2_to_anchors[next_node - 1] = depth;
