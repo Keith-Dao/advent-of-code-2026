@@ -18,9 +18,9 @@ impl ComplexNumber {
         Self { real, img }
     }
 
-    /// Gets the magnitude of the complex number.
-    fn abs(&self) -> f32 {
-        (self.real.powi(2) + self.img.powi(2)).sqrt()
+    /// Gets the squared magnitude of the complex number.
+    fn magnitude_squared(&self) -> f32 {
+        self.real.powi(2) + self.img.powi(2)
     }
 
     /// Gets the conjugate of the complex number.
@@ -117,7 +117,7 @@ fn gaussian_elimination(
     pivot_point: &String,
 ) {
     if let Some(&f) = target_row.get(pivot_point)
-        && f.abs() > 1e-9
+        && f.magnitude_squared() > 1e-9
     {
         for (key, &value) in pivot_row {
             *target_row.entry(key.to_string()).or_default() -= f * value;
@@ -200,7 +200,9 @@ where
 
             if let Some(pivot_point) = row
                 .iter()
-                .filter(|(symbol, location)| !symbol.is_empty() && location.abs() > 1e-9)
+                .filter(|(symbol, location)| {
+                    !symbol.is_empty() && location.magnitude_squared() > 1e-9
+                })
                 .map(|(symbol, _)| symbol.clone())
                 .next()
             {
@@ -258,7 +260,9 @@ where
 
             if let Some(pivot_point) = row
                 .iter()
-                .filter(|(symbol, location)| !symbol.is_empty() && location.abs() > 1e-9)
+                .filter(|(symbol, location)| {
+                    !symbol.is_empty() && location.magnitude_squared() > 1e-9
+                })
                 .map(|(symbol, _)| symbol.clone())
                 .next()
             {
