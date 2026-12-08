@@ -2,7 +2,7 @@
 
 use super::{InputFileError, InputFileResult, Result};
 use std::collections::VecDeque;
-use std::io::BufRead;
+use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::Index;
 
 /// The node degrees for a corner.
@@ -228,15 +228,30 @@ fn solve_part_2(
 }
 
 /// Day 6 solver.
-pub struct Solver;
+pub struct Solver<R> {
+    reader: R,
+}
 
-impl super::Solver for Solver {
+impl<R> super::Solver<R> for Solver<R>
+where
+    R: BufRead + Seek,
+{
+    fn new(reader: R) -> Self {
+        Self { reader }
+    }
+
+    fn reset_reader(&mut self) -> InputFileResult<()> {
+        self.reader.seek(SeekFrom::Start(0))?;
+
+        Ok(())
+    }
+
     fn day() -> u8 {
         6
     }
 
-    fn part_1<R: BufRead>(reader: &mut R) -> Result<String> {
-        let graph = make_graph(reader)?;
+    fn part_1(&mut self) -> Result<String> {
+        let graph = make_graph(&mut self.reader)?;
 
         let mut queue = graph
             .iter()
@@ -266,8 +281,8 @@ impl super::Solver for Solver {
         Ok(queue[0].to_string())
     }
 
-    fn part_2<R: BufRead>(reader: &mut R) -> Result<String> {
-        let graph = make_graph(reader)?;
+    fn part_2(&mut self) -> Result<String> {
+        let graph = make_graph(&mut self.reader)?;
 
         let anchors = [(47, 30), (29, 59), (56, 35)];
         solve_part_2(&graph, anchors, 2026)
@@ -298,9 +313,10 @@ mod tests {
         "6"
     )]
     fn test_part_1(#[case] input: &str, #[case] expected: &str) {
-        let mut reader = io::Cursor::new(input);
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
 
-        let result = Solver::part_1(&mut reader).expect("Solver should not fail.");
+        let result = solver.part_1().expect("Solver should not fail.");
         assert_eq!(expected, result);
     }
 
