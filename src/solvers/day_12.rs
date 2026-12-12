@@ -1,10 +1,28 @@
 //! The day 12 solver.
 
-#![allow(unused)]
-
-use super::{InputFileResult, Result};
+use super::{InputFileError, InputFileResult, Result};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 
+#[derive(Debug, PartialEq, Hash, Eq, Clone, Copy, PartialOrd, Ord)]
+enum Door {
+    Top = 0,
+    Right = 1,
+    Bottom = 2,
+    Left = 3,
+}
+
+fn to_coord(door: Door, n: usize) -> (usize, usize) {
+    match door {
+        Door::Top => (0, n / 2),
+        Door::Right => (n / 2, n - 1),
+        Door::Bottom => (n - 1, n / 2),
+        Door::Left => (n / 2, 0),
+    }
+}
+
+const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
 /// Day 12 solver.
 pub struct Solver<R> {
     reader: R,
@@ -29,10 +47,295 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        todo!();
+        let mut state = 0;
+        let mut room = b' ';
+        let mut recursive_graph = HashMap::new();
+        let mut mundane_graph = HashMap::new();
+        let mut rows = Vec::new();
+
+        for line in self.reader.by_ref().lines() {
+            let line = line.map_err(InputFileError::from)?;
+            if line.is_empty() {
+                if state == 1 {
+                    recursive_graph.insert(room, rows.clone());
+                } else if state == 2 {
+                    mundane_graph.insert(room, rows.clone());
+                }
+                rows.clear();
+                state += 1;
+                state %= 4;
+                continue;
+            }
+
+            match state {
+                0 => {
+                    room = line.as_bytes()[6];
+                }
+                1 | 2 => {
+                    rows.push(line.to_string());
+                }
+                _ => panic!("Invalid state"),
+            }
+        }
+
+        if state == 1 {
+            recursive_graph.insert(room, rows.clone());
+        } else if state == 2 {
+            mundane_graph.insert(room, rows.clone());
+        }
+
+        let n = mundane_graph.values().next().unwrap().len();
+
+        let mut node_steps = HashMap::new();
+        for (room_id, graph) in mundane_graph {
+            let mut room_steps = HashMap::new();
+            for start_door in DOORS {
+                let start_coord = to_coord(start_door, n);
+                let target_doors = DOORS
+                    .into_iter()
+                    .filter(|&door| door != start_door)
+                    .map(|door| (to_coord(door, n), door))
+                    .collect::<HashMap<_, _>>();
+
+                let mut queue = VecDeque::from([start_coord]);
+                let mut seen = HashSet::new();
+                seen.insert(start_coord);
+                let mut steps = 0;
+
+                while !queue.is_empty() {
+                    steps += 1;
+                    for _ in 0..queue.len() {
+                        let (i, j) = queue.pop_front().unwrap();
+                        for [d_i, d_j] in [0, 1, 0, -1, 0].array_windows() {
+                            let n_i = i as isize + d_i;
+                            let n_j = j as isize + d_j;
+
+                            if 0 > n_i || 0 > n_j {
+                                continue;
+                            }
+
+                            let n_i = n_i as usize;
+                            let n_j = n_j as usize;
+                            let next = (n_i as usize, n_j as usize);
+                            if n_i >= n
+                                || n_j >= n
+                                || seen.contains(&next)
+                                || graph[n_i].as_bytes()[n_j] == b'#'
+                            {
+                                continue;
+                            }
+
+                            seen.insert(next);
+                            if target_doors.contains_key(&next) {
+                                room_steps
+                                    .entry(start_door)
+                                    .or_insert(Vec::new())
+                                    .push((target_doors[&next], steps));
+                            }
+
+                            queue.push_back(next);
+                        }
+                    }
+                }
+            }
+
+            node_steps.insert(room_id, room_steps);
+        }
+
+        for _ in 0..=8 {
+            let mut new_node_steps = HashMap::new();
+
+            for (&primary_room_id, graph) in &recursive_graph {
+                let mut room_steps = HashMap::new();
+                for start_door in DOORS {
+                    let start_coord = to_coord(start_door, n);
+                    let target_doors = DOORS
+                        .into_iter()
+                        .filter(|&door| door != start_door)
+                        .map(|door| (to_coord(door, n), door))
+                        .collect::<HashSet<_>>();
+
+                    let mut heap = BinaryHeap::from([Reverse((0i64, start_coord, start_door))]);
+                    let mut seen = HashMap::new();
+                    seen.insert((start_coord, start_door), 0i64);
+
+                    while let Some(Reverse((curr_cost, (i, j), door))) = heap.pop() {
+                        if let Some(&prev_cost) = seen.get(&((i, j), door))
+                            && prev_cost < curr_cost
+                        {
+                            continue;
+                        }
+
+                        if target_doors.contains(&((i, j), door)) {
+                            room_steps
+                                .entry(start_door)
+                                .or_insert(Vec::new())
+                                .push((door, curr_cost));
+                        }
+
+                        let subgraph = &node_steps[&graph[i].as_bytes()[j]];
+                        if !subgraph.contains_key(&door) {
+                            continue;
+                        }
+
+                        for &(next_door, cost) in &node_steps[&graph[i].as_bytes()[j]][&door] {
+                            let next_cost = curr_cost + cost;
+
+                            if target_doors.contains(&((i, j), next_door)) {
+                                let next = (i, j);
+                                if let Some(&prev_cost) = seen.get(&(next, next_door))
+                                    && prev_cost <= next_cost
+                                {
+                                    continue;
+                                }
+
+                                seen.insert((next, next_door), next_cost);
+                                heap.push(Reverse((next_cost, next, next_door)));
+                                continue;
+                            }
+
+                            let next_cost = next_cost + 1;
+
+                            let (d_i, d_j) = match next_door {
+                                Door::Bottom => (1, 0),
+                                Door::Top => (-1, 0),
+                                Door::Left => (0, -1),
+                                Door::Right => (0, 1),
+                            };
+
+                            let n_i = i as isize + d_i;
+                            let n_j = j as isize + d_j;
+                            if n_i < 0 || n_j < 0 {
+                                continue;
+                            }
+
+                            let n_i = n_i as usize;
+                            let n_j = n_j as usize;
+                            let next = (n_i, n_j);
+                            if n_i >= n || n_j >= n {
+                                continue;
+                            }
+
+                            let next_door = match next_door {
+                                Door::Bottom => Door::Top,
+                                Door::Top => Door::Bottom,
+                                Door::Left => Door::Right,
+                                Door::Right => Door::Left,
+                            };
+
+                            if let Some(&prev_cost) = seen.get(&(next, next_door))
+                                && prev_cost <= next_cost
+                            {
+                                continue;
+                            }
+
+                            seen.insert((next, next_door), next_cost);
+                            heap.push(Reverse((next_cost, next, next_door)));
+                        }
+                    }
+                }
+
+                new_node_steps.insert(primary_room_id, room_steps);
+            }
+
+            node_steps = new_node_steps;
+        }
+
+        Ok(node_steps[&b'T'][&Door::Left]
+            .iter()
+            .filter(|(door, _)| *door == Door::Right)
+            .map(|(_, x)| x)
+            .next()
+            .copied()
+            .unwrap()
+            .to_string())
     }
 
     fn part_2(&mut self) -> Result<String> {
-        todo!();
+        Ok(String::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dedent::dedent;
+    use rstest::rstest;
+    use std::io;
+
+    use crate::solvers::Solver as _;
+
+    use super::*;
+
+    #[rstest]
+    #[case(
+        dedent!("
+            Room \"T\":
+
+            92tt9
+            2929t
+            TTt2T
+            ttt29
+            99t9t
+
+            ##.##
+            ##..#
+            ..#..
+            #...#
+            ##.##
+
+
+            Room \"t\":
+
+            t9tt9
+            9t2tt
+            t9t9t
+            tt22t
+            9tt29
+
+            ##.##
+            ##..#
+            ..#..
+            #..##
+            ##.##
+
+
+            Room \"9\":
+
+            92229
+            ttt9t
+            t2ttt
+            t9t29
+            9tt9t
+
+            ##.##
+            ###.#
+            ..#..
+            #.###
+            ##.##
+
+
+            Room \"2\":
+
+            92299
+            222t2
+            222t2
+            9t222
+            29229
+
+            ##.##
+            #..##
+            ..#..
+            ##..#
+            ##.##
+        "),
+        "19472200"
+    )]
+    fn test_part_1(#[case] input: &str, #[case] expected: &str) {
+        let reader = io::Cursor::new(input);
+        let mut solver = Solver::new(reader);
+
+        let result = solver.part_1().expect("Solver should not fail.");
+
+        assert_eq!(expected, result);
     }
 }
