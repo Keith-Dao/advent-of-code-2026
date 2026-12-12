@@ -254,7 +254,11 @@ where
 
         let result = rows["SHOVEL"][&String::new()];
 
-        return Ok(format!("{},{}", result.real.trunc(), result.img.trunc()));
+        return Ok(format!(
+            "{},{}",
+            result.real.round_ties_even().trunc(),
+            result.img.round_ties_even().trunc()
+        ));
     }
 
     fn part_2(&mut self) -> Result<String> {
@@ -262,7 +266,11 @@ where
 
         let result = rows["X"][&String::new()];
 
-        return Ok(format!("{},{}", result.real.trunc(), result.img.trunc()));
+        return Ok(format!(
+            "{},{}",
+            result.real.round_ties_even().trunc(),
+            result.img.round_ties_even().trunc()
+        ));
     }
 }
 
