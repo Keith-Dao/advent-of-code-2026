@@ -1,7 +1,8 @@
 //! The day 7 solver.
 
+use fxhash::FxHashMap;
+
 use super::{InputFileError, InputFileResult, Result};
-use std::collections::HashMap;
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::{Add, Div, DivAssign, Mul, Neg, Sub, SubAssign};
 
@@ -112,8 +113,8 @@ impl DivAssign for ComplexNumber {
 }
 
 fn gaussian_elimination(
-    target_row: &mut HashMap<u64, ComplexNumber>,
-    pivot_row: &HashMap<u64, ComplexNumber>,
+    target_row: &mut FxHashMap<u64, ComplexNumber>,
+    pivot_row: &FxHashMap<u64, ComplexNumber>,
     pivot_point: &u64,
 ) {
     if let Some(&f) = target_row.get(pivot_point)
@@ -162,8 +163,8 @@ const fn encode_string(key: &str) -> u64 {
 /// Gets the row reductions from the input.
 fn get_row_reductions<R: BufRead>(
     reader: &mut R,
-) -> InputFileResult<HashMap<u64, HashMap<u64, ComplexNumber>>> {
-    let mut row_reductions = HashMap::new();
+) -> InputFileResult<FxHashMap<u64, FxHashMap<u64, ComplexNumber>>> {
+    let mut row_reductions = FxHashMap::default();
 
     for line in reader.lines() {
         let line = line.map_err(InputFileError::from)?;
@@ -172,21 +173,27 @@ fn get_row_reductions<R: BufRead>(
         }
 
         let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-            [symbol, _, "at", coords] => HashMap::from([
+            [symbol, _, "at", coords] => [
                 (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
                 (0, extract_coordinates(coords)?),
-            ]),
-            [symbol, _, delta, _, node] => HashMap::from([
+            ]
+            .into_iter()
+            .collect(),
+            [symbol, _, delta, _, node] => [
                 (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
                 (encode_string(node), ComplexNumber::new(-1.0, 0.0)),
                 (0, extract_coordinates(delta)?),
-            ]),
-            [symbol, _, "between", node_a, _, node_b] => HashMap::from([
+            ]
+            .into_iter()
+            .collect(),
+            [symbol, _, "between", node_a, _, node_b] => [
                 (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
                 (encode_string(node_a), ComplexNumber::new(-0.5, 0.0)),
                 (encode_string(node_b), ComplexNumber::new(-0.5, 0.0)),
                 (0, ComplexNumber::new(0.0, 0.0)),
-            ]),
+            ]
+            .into_iter()
+            .collect(),
             _ => Err(InputFileError::from(
                 format!("Invalid input line: {}", line).as_str(),
             ))?,
@@ -221,7 +228,7 @@ fn get_row_reductions<R: BufRead>(
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
-    row_reductions: Option<HashMap<u64, HashMap<u64, ComplexNumber>>>,
+    row_reductions: Option<FxHashMap<u64, FxHashMap<u64, ComplexNumber>>>,
 }
 
 impl<R: BufRead> Solver<R> {
@@ -232,7 +239,7 @@ impl<R: BufRead> Solver<R> {
     /// See [`get_row_reductions`].
     fn get_or_make_row_reductions(
         &mut self,
-    ) -> InputFileResult<&HashMap<u64, HashMap<u64, ComplexNumber>>> {
+    ) -> InputFileResult<&FxHashMap<u64, FxHashMap<u64, ComplexNumber>>> {
         if self.row_reductions.is_none() {
             self.row_reductions = Some(get_row_reductions(&mut self.reader)?);
         }
