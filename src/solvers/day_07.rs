@@ -3,6 +3,8 @@
 use fxhash::FxHashMap;
 
 use super::{InputFileError, InputFileResult, Result};
+use std::collections::HashMap;
+use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::{Add, Div, DivAssign, Mul, Neg, Sub, SubAssign};
 
@@ -112,9 +114,43 @@ impl DivAssign for ComplexNumber {
     }
 }
 
+struct U64Hasher {
+    state: u64,
+}
+
+impl Hasher for U64Hasher {
+    fn write(&mut self, _bytes: &[u8]) {
+        panic!("Invalid usage. Please use write_u64.")
+    }
+
+    fn write_u64(&mut self, i: u64) {
+        let mut result = self.state ^ i;
+        result = result.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        result ^= result >> 32;
+        self.state = result
+    }
+
+    fn finish(&self) -> u64 {
+        self.state
+    }
+}
+
+#[derive(Default)]
+struct BuildU64Hasher;
+
+impl BuildHasher for BuildU64Hasher {
+    type Hasher = U64Hasher;
+
+    fn build_hasher(&self) -> Self::Hasher {
+        U64Hasher { state: 0 }
+    }
+}
+
+type U64HashMap<K, V> = HashMap<K, V, BuildU64Hasher>;
+
 fn gaussian_elimination(
-    target_row: &mut FxHashMap<u64, ComplexNumber>,
-    pivot_row: &FxHashMap<u64, ComplexNumber>,
+    target_row: &mut U64HashMap<u64, ComplexNumber>,
+    pivot_row: &U64HashMap<u64, ComplexNumber>,
     pivot_point: &u64,
 ) {
     if let Some(&f) = target_row.get(pivot_point)
@@ -163,8 +199,8 @@ const fn encode_string(key: &str) -> u64 {
 /// Gets the row reductions from the input.
 fn get_row_reductions<R: BufRead>(
     reader: &mut R,
-) -> InputFileResult<FxHashMap<u64, FxHashMap<u64, ComplexNumber>>> {
-    let mut row_reductions = FxHashMap::default();
+) -> InputFileResult<U64HashMap<u64, U64HashMap<u64, ComplexNumber>>> {
+    let mut row_reductions = HashMap::with_hasher(BuildU64Hasher);
 
     for line in reader.lines() {
         let line = line.map_err(InputFileError::from)?;
@@ -228,7 +264,7 @@ fn get_row_reductions<R: BufRead>(
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
-    row_reductions: Option<FxHashMap<u64, FxHashMap<u64, ComplexNumber>>>,
+    row_reductions: Option<U64HashMap<u64, U64HashMap<u64, ComplexNumber>>>,
 }
 
 impl<R: BufRead> Solver<R> {
@@ -239,7 +275,7 @@ impl<R: BufRead> Solver<R> {
     /// See [`get_row_reductions`].
     fn get_or_make_row_reductions(
         &mut self,
-    ) -> InputFileResult<&FxHashMap<u64, FxHashMap<u64, ComplexNumber>>> {
+    ) -> InputFileResult<&U64HashMap<u64, U64HashMap<u64, ComplexNumber>>> {
         if self.row_reductions.is_none() {
             self.row_reductions = Some(get_row_reductions(&mut self.reader)?);
         }
