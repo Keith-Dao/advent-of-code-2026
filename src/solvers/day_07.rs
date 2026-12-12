@@ -122,6 +122,8 @@ fn gaussian_elimination(
         for (key, &value) in pivot_row {
             *target_row.entry(key.to_string()).or_default() -= f * value;
         }
+
+        target_row.retain(|_, value| value.magnitude_squared() > 1e-9);
     }
 }
 
