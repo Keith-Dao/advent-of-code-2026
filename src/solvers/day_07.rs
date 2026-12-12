@@ -112,15 +112,15 @@ impl DivAssign for ComplexNumber {
 }
 
 fn gaussian_elimination(
-    target_row: &mut HashMap<String, ComplexNumber>,
-    pivot_row: &HashMap<String, ComplexNumber>,
-    pivot_point: &String,
+    target_row: &mut HashMap<u64, ComplexNumber>,
+    pivot_row: &HashMap<u64, ComplexNumber>,
+    pivot_point: &u64,
 ) {
     if let Some(&f) = target_row.get(pivot_point)
         && f.magnitude_squared() > 1e-9
     {
         for (key, &value) in pivot_row {
-            *target_row.entry(key.to_string()).or_default() -= f * value;
+            *target_row.entry(*key).or_default() -= f * value;
         }
 
         target_row.retain(|_, value| value.magnitude_squared() > 1e-9);
@@ -143,10 +143,26 @@ fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
     Ok(ComplexNumber::new(x as _, y as _))
 }
 
+const fn encode_string(key: &str) -> u64 {
+    if key.is_empty() {
+        return 0;
+    }
+
+    let mut result = 0;
+    let mut i = 0;
+    while i < key.len() {
+        let c = key.as_bytes()[i];
+        result = result * 26 + (c - b'A') as u64;
+        i += 1;
+    }
+
+    result + 1
+}
+
 /// Gets the row reductions from the input.
 fn get_row_reductions<R: BufRead>(
     reader: &mut R,
-) -> InputFileResult<HashMap<String, HashMap<String, ComplexNumber>>> {
+) -> InputFileResult<HashMap<u64, HashMap<u64, ComplexNumber>>> {
     let mut row_reductions = HashMap::new();
 
     for line in reader.lines() {
@@ -157,19 +173,19 @@ fn get_row_reductions<R: BufRead>(
 
         let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
             [symbol, _, "at", coords] => HashMap::from([
-                (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                (String::new(), extract_coordinates(coords)?),
+                (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
+                (0, extract_coordinates(coords)?),
             ]),
             [symbol, _, delta, _, node] => HashMap::from([
-                (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                (node.to_string(), ComplexNumber::new(-1.0, 0.0)),
-                (String::new(), extract_coordinates(delta)?),
+                (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
+                (encode_string(node), ComplexNumber::new(-1.0, 0.0)),
+                (0, extract_coordinates(delta)?),
             ]),
             [symbol, _, "between", node_a, _, node_b] => HashMap::from([
-                (symbol.to_string(), ComplexNumber::new(1.0, 0.0)),
-                (node_a.to_string(), ComplexNumber::new(-0.5, 0.0)),
-                (node_b.to_string(), ComplexNumber::new(-0.5, 0.0)),
-                (String::new(), ComplexNumber::new(0.0, 0.0)),
+                (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
+                (encode_string(node_a), ComplexNumber::new(-0.5, 0.0)),
+                (encode_string(node_b), ComplexNumber::new(-0.5, 0.0)),
+                (0, ComplexNumber::new(0.0, 0.0)),
             ]),
             _ => Err(InputFileError::from(
                 format!("Invalid input line: {}", line).as_str(),
@@ -182,7 +198,7 @@ fn get_row_reductions<R: BufRead>(
 
         if let Some(pivot_point) = row
             .iter()
-            .filter(|(symbol, location)| !symbol.is_empty() && location.magnitude_squared() > 1e-9)
+            .filter(|(symbol, location)| **symbol != 0 && location.magnitude_squared() > 1e-9)
             .map(|(symbol, _)| symbol.clone())
             .next()
         {
@@ -205,7 +221,7 @@ fn get_row_reductions<R: BufRead>(
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
-    row_reductions: Option<HashMap<String, HashMap<String, ComplexNumber>>>,
+    row_reductions: Option<HashMap<u64, HashMap<u64, ComplexNumber>>>,
 }
 
 impl<R: BufRead> Solver<R> {
@@ -216,7 +232,7 @@ impl<R: BufRead> Solver<R> {
     /// See [`get_row_reductions`].
     fn get_or_make_row_reductions(
         &mut self,
-    ) -> InputFileResult<&HashMap<String, HashMap<String, ComplexNumber>>> {
+    ) -> InputFileResult<&HashMap<u64, HashMap<u64, ComplexNumber>>> {
         if self.row_reductions.is_none() {
             self.row_reductions = Some(get_row_reductions(&mut self.reader)?);
         }
@@ -252,7 +268,7 @@ where
     fn part_1(&mut self) -> Result<String> {
         let rows = self.get_or_make_row_reductions()?;
 
-        let result = rows["SHOVEL"][&String::new()];
+        let result = rows[&encode_string("SHOVEL")][&0];
 
         return Ok(format!(
             "{},{}",
@@ -264,7 +280,7 @@ where
     fn part_2(&mut self) -> Result<String> {
         let rows = self.get_or_make_row_reductions()?;
 
-        let result = rows["X"][&String::new()];
+        let result = rows[&encode_string("X")][&0];
 
         return Ok(format!(
             "{},{}",
