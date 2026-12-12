@@ -1,7 +1,5 @@
 //! The day 7 solver.
 
-use fxhash::FxHashMap;
-
 use super::{InputFileError, InputFileResult, Result};
 use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
