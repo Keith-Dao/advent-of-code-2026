@@ -147,18 +147,44 @@ impl BuildHasher for BuildU64Hasher {
 type U64HashMap<K, V> = HashMap<K, V, BuildU64Hasher>;
 
 fn gaussian_elimination(
-    target_row: &mut U64HashMap<u64, ComplexNumber>,
-    pivot_row: &U64HashMap<u64, ComplexNumber>,
+    target_row: &mut Vec<(u64, ComplexNumber)>,
+    pivot_row: &Vec<(u64, ComplexNumber)>,
     pivot_point: &u64,
 ) {
-    if let Some(&f) = target_row.get(pivot_point)
+    let mut i = 0;
+
+    if let Some(&(_, f)) = target_row
+        .iter()
+        .filter(|(key, _)| key == pivot_point)
+        .next()
         && f.magnitude_squared() > 1e-9
     {
-        for (key, &value) in pivot_row {
-            *target_row.entry(*key).or_default() -= f * value;
+        let mut new_values = Vec::new();
+        for &(key, value) in pivot_row {
+            while i < target_row.len() && target_row[i].0 < key {
+                i += 1;
+            }
+
+            let value = f * value;
+            if i == target_row.len() || target_row[i].0 != key {
+                new_values.push((key, -value));
+            } else {
+                target_row[i].1 -= value;
+                i += 1;
+            }
         }
 
-        target_row.retain(|_, value| value.magnitude_squared() > 1e-9);
+        let mut i = 0;
+        while i < target_row.len() {
+            if target_row[i].1.magnitude_squared() <= 1e-9 {
+                target_row.swap_remove(i);
+            } else {
+                i += 1;
+            }
+        }
+        target_row.extend_from_slice(&new_values);
+
+        target_row.sort_by_key(|x| x.0);
     }
 }
 
@@ -197,7 +223,7 @@ const fn encode_string(key: &str) -> u64 {
 /// Gets the row reductions from the input.
 fn get_row_reductions<R: BufRead>(
     reader: &mut R,
-) -> InputFileResult<U64HashMap<u64, U64HashMap<u64, ComplexNumber>>> {
+) -> InputFileResult<U64HashMap<u64, Vec<(u64, ComplexNumber)>>> {
     let mut row_reductions = HashMap::with_hasher(BuildU64Hasher);
 
     for line in reader.lines() {
@@ -206,46 +232,46 @@ fn get_row_reductions<R: BufRead>(
             continue;
         }
 
-        let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-            [symbol, _, "at", coords] => [
-                (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
-                (0, extract_coordinates(coords)?),
-            ]
-            .into_iter()
-            .collect(),
-            [symbol, _, delta, _, node] => [
-                (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
-                (encode_string(node), ComplexNumber::new(-1.0, 0.0)),
-                (0, extract_coordinates(delta)?),
-            ]
-            .into_iter()
-            .collect(),
-            [symbol, _, "between", node_a, _, node_b] => [
-                (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
-                (encode_string(node_a), ComplexNumber::new(-0.5, 0.0)),
-                (encode_string(node_b), ComplexNumber::new(-0.5, 0.0)),
-                (0, ComplexNumber::new(0.0, 0.0)),
-            ]
-            .into_iter()
-            .collect(),
-            _ => Err(InputFileError::from(
-                format!("Invalid input line: {}", line).as_str(),
-            ))?,
-        };
+        let mut row: Vec<(u64, ComplexNumber)> =
+            match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+                [symbol, _, "at", coords] => [
+                    (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
+                    (0, extract_coordinates(coords)?),
+                ]
+                .into_iter()
+                .collect(),
+                [symbol, _, delta, _, node] => [
+                    (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
+                    (encode_string(node), ComplexNumber::new(-1.0, 0.0)),
+                    (0, extract_coordinates(delta)?),
+                ]
+                .into_iter()
+                .collect(),
+                [symbol, _, "between", node_a, _, node_b] => [
+                    (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
+                    (encode_string(node_a), ComplexNumber::new(-0.5, 0.0)),
+                    (encode_string(node_b), ComplexNumber::new(-0.5, 0.0)),
+                    (0, ComplexNumber::new(0.0, 0.0)),
+                ]
+                .into_iter()
+                .collect(),
+                _ => Err(InputFileError::from(
+                    format!("Invalid input line: {}", line).as_str(),
+                ))?,
+            };
+        row.sort_unstable_by_key(|x| x.0);
 
         for (pivot_point, pivot_row) in &row_reductions {
             gaussian_elimination(&mut row, pivot_row, pivot_point);
         }
 
-        if let Some(pivot_point) = row
+        if let Some(&(pivot_point, pivot_value)) = row
             .iter()
-            .filter(|(symbol, location)| **symbol != 0 && location.magnitude_squared() > 1e-9)
-            .map(|(symbol, _)| symbol.clone())
+            .filter(|(symbol, location)| *symbol != 0 && location.magnitude_squared() > 1e-9)
             .next()
         {
-            let c = row[&pivot_point];
-            for value in row.values_mut() {
-                *value /= c;
+            for value in row.iter_mut() {
+                value.1 /= pivot_value;
             }
 
             for target_row in row_reductions.values_mut() {
@@ -262,7 +288,7 @@ fn get_row_reductions<R: BufRead>(
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
-    row_reductions: Option<U64HashMap<u64, U64HashMap<u64, ComplexNumber>>>,
+    row_reductions: Option<U64HashMap<u64, Vec<(u64, ComplexNumber)>>>,
 }
 
 impl<R: BufRead> Solver<R> {
@@ -273,7 +299,7 @@ impl<R: BufRead> Solver<R> {
     /// See [`get_row_reductions`].
     fn get_or_make_row_reductions(
         &mut self,
-    ) -> InputFileResult<&U64HashMap<u64, U64HashMap<u64, ComplexNumber>>> {
+    ) -> InputFileResult<&U64HashMap<u64, Vec<(u64, ComplexNumber)>>> {
         if self.row_reductions.is_none() {
             self.row_reductions = Some(get_row_reductions(&mut self.reader)?);
         }
@@ -309,7 +335,12 @@ where
     fn part_1(&mut self) -> Result<String> {
         let rows = self.get_or_make_row_reductions()?;
 
-        let result = rows[&encode_string("SHOVEL")][&0];
+        let result = rows[&encode_string("SHOVEL")]
+            .iter()
+            .filter(|(key, _)| *key == 0)
+            .map(|(_, x)| x)
+            .next()
+            .unwrap();
 
         return Ok(format!(
             "{},{}",
@@ -321,7 +352,12 @@ where
     fn part_2(&mut self) -> Result<String> {
         let rows = self.get_or_make_row_reductions()?;
 
-        let result = rows[&encode_string("X")][&0];
+        let result = rows[&encode_string("X")]
+            .iter()
+            .filter(|(key, _)| *key == 0)
+            .map(|(_, x)| x)
+            .next()
+            .unwrap();
 
         return Ok(format!(
             "{},{}",
