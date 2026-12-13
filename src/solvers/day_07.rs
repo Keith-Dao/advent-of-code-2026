@@ -218,6 +218,9 @@ fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
     Ok(ComplexNumber::new(x as _, y as _))
 }
 
+/// The key used to store the result.
+const RESULT_KEY: u64 = 0;
+
 const fn encode_string(key: &str) -> u64 {
     if key.is_empty() {
         return 0;
@@ -250,14 +253,14 @@ fn get_row_reductions<R: BufRead>(
             match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => [
                     (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
-                    (0, extract_coordinates(coords)?),
+                    (RESULT_KEY, extract_coordinates(coords)?),
                 ]
                 .into_iter()
                 .collect(),
                 [symbol, _, delta, _, node] => [
                     (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
                     (encode_string(node), ComplexNumber::new(-1.0, 0.0)),
-                    (0, extract_coordinates(delta)?),
+                    (RESULT_KEY, extract_coordinates(delta)?),
                 ]
                 .into_iter()
                 .collect(),
@@ -265,7 +268,7 @@ fn get_row_reductions<R: BufRead>(
                     (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
                     (encode_string(node_a), ComplexNumber::new(-0.5, 0.0)),
                     (encode_string(node_b), ComplexNumber::new(-0.5, 0.0)),
-                    (0, ComplexNumber::new(0.0, 0.0)),
+                    (RESULT_KEY, ComplexNumber::new(0.0, 0.0)),
                 ]
                 .into_iter()
                 .collect(),
@@ -278,7 +281,7 @@ fn get_row_reductions<R: BufRead>(
         let mut i = 0;
         while i < row.len() {
             let (pivot_point, _) = row[i];
-            if pivot_point != 0
+            if pivot_point != RESULT_KEY
                 && let Some(pivot_row) = row_reductions.get(&pivot_point)
             {
                 gaussian_elimination(&mut row, pivot_row, &pivot_point);
@@ -291,7 +294,7 @@ fn get_row_reductions<R: BufRead>(
 
         if let Some(&(pivot_point, pivot_value)) = row
             .iter()
-            .filter(|(symbol, location)| *symbol != 0 && location.magnitude_squared() > 1e-9)
+            .filter(|(key, coordinate)| *key != RESULT_KEY && coordinate.magnitude_squared() > 1e-9)
             .next()
         {
             for (_, value) in row.iter_mut() {
@@ -328,7 +331,7 @@ fn get_coordinate(
             location
         )))?
         .iter()
-        .filter(|(key, _)| *key == 0)
+        .filter(|(key, _)| *key == RESULT_KEY)
         .map(|(_, coord)| {
             format!(
                 "{},{}",
