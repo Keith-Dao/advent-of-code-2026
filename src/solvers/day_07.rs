@@ -261,8 +261,18 @@ fn get_row_reductions<R: BufRead>(
             };
         row.sort_unstable_by_key(|x| x.0);
 
-        for (pivot_point, pivot_row) in &row_reductions {
-            gaussian_elimination(&mut row, pivot_row, pivot_point);
+        let mut i = 0;
+        while i < row.len() {
+            let (pivot_point, _) = row[i];
+            if pivot_point != 0
+                && let Some(pivot_row) = row_reductions.get(&pivot_point)
+            {
+                gaussian_elimination(&mut row, pivot_row, &pivot_point);
+                i = 0;
+                continue;
+            }
+
+            i += 1;
         }
 
         if let Some(&(pivot_point, pivot_value)) = row
