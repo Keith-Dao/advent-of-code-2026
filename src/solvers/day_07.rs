@@ -159,7 +159,7 @@ mod hash {
     }
 
     /// The type alias for a hashmap using the simple u64 hasher.
-    pub(super) type U64HashMap<K, V> = HashMap<K, V, BuildU64Hasher>;
+    pub(super) type U64HashMap<V> = HashMap<u64, V, BuildU64Hasher>;
 }
 
 fn gaussian_elimination(
@@ -237,7 +237,7 @@ const fn encode_string(key: &str) -> u64 {
 /// Gets the row reductions from the input.
 fn get_row_reductions<R: BufRead>(
     reader: &mut R,
-) -> InputFileResult<U64HashMap<u64, Vec<(u64, ComplexNumber)>>> {
+) -> InputFileResult<U64HashMap<Vec<(u64, ComplexNumber)>>> {
     let mut row_reductions = U64HashMap::default();
 
     for line in reader.lines() {
@@ -316,7 +316,7 @@ fn get_row_reductions<R: BufRead>(
 /// This function will return an [`InputFileError::InvalidInput`] if the requested location cannot
 /// be resolved.
 fn get_coordinate(
-    row_reductions: &U64HashMap<u64, Vec<(u64, ComplexNumber)>>,
+    row_reductions: &U64HashMap<Vec<(u64, ComplexNumber)>>,
     location: &str,
 ) -> InputFileResult<String> {
     let encoded_location = encode_string(location);
@@ -346,7 +346,7 @@ fn get_coordinate(
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
-    row_reductions: Option<U64HashMap<u64, Vec<(u64, ComplexNumber)>>>,
+    row_reductions: Option<U64HashMap<Vec<(u64, ComplexNumber)>>>,
 }
 
 impl<R: BufRead> Solver<R> {
@@ -357,7 +357,7 @@ impl<R: BufRead> Solver<R> {
     /// See [`get_row_reductions`].
     fn get_or_make_row_reductions(
         &mut self,
-    ) -> InputFileResult<&U64HashMap<u64, Vec<(u64, ComplexNumber)>>> {
+    ) -> InputFileResult<&U64HashMap<Vec<(u64, ComplexNumber)>>> {
         if self.row_reductions.is_none() {
             self.row_reductions = Some(get_row_reductions(&mut self.reader)?);
         }
