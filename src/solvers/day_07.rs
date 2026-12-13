@@ -205,10 +205,10 @@ mod entry {
 /// collections.
 fn perform_row_reduction(
     target_row: &mut Vec<SparseEntry>,
-    pivot_row: &Vec<SparseEntry>,
-    pivot_point: &u64,
+    pivot_row: &[SparseEntry],
+    pivot_point: u64,
 ) {
-    if let Ok(i) = target_row.binary_search_by_key(pivot_point, |entry| entry.key)
+    if let Ok(i) = target_row.binary_search_by_key(&pivot_point, |entry| entry.key)
         && let pivot_value = target_row[i].value
         && pivot_value.magnitude_squared() > f32::EPSILON
     {
@@ -355,7 +355,7 @@ fn get_row_from_line(line: &str) -> InputFileResult<Vec<SparseEntry>> {
 fn get_reduced_row_echelon_form<R: BufRead>(
     reader: &mut R,
 ) -> InputFileResult<U64HashMap<Vec<SparseEntry>>> {
-    let mut reduced_row_echelon_form = U64HashMap::default();
+    let mut reduced_row_echelon_form = U64HashMap::<Vec<SparseEntry>>::default();
 
     for line in reader.lines() {
         let line = line.map_err(InputFileError::from)?;
@@ -371,7 +371,7 @@ fn get_reduced_row_echelon_form<R: BufRead>(
             if pivot_point != RESULT_KEY
                 && let Some(pivot_row) = reduced_row_echelon_form.get(&pivot_point)
             {
-                perform_row_reduction(&mut row, pivot_row, &pivot_point);
+                perform_row_reduction(&mut row, pivot_row, pivot_point);
                 i = 0;
                 continue;
             }
@@ -394,7 +394,7 @@ fn get_reduced_row_echelon_form<R: BufRead>(
             }
 
             for target_row in reduced_row_echelon_form.values_mut() {
-                perform_row_reduction(target_row, &row, &pivot_point);
+                perform_row_reduction(target_row, &row, pivot_point);
             }
 
             reduced_row_echelon_form.insert(pivot_point, row);
