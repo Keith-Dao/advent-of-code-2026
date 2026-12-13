@@ -282,13 +282,74 @@ fn encode_key(key: &str) -> InputFileResult<u64> {
     Ok(result)
 }
 
+/// Gets the linear equation from an input line.
+///
+/// Errors:
+///
+/// The function returns the following errors:
+///
+/// * [`InputFileError::IOError`] if an IO error occur.
+/// * [`InputFileError::IntParseError`] if an integer fails to parse.
+fn get_row_from_line(line: &str) -> InputFileResult<Vec<SparseEntry>> {
+    let mut row = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+        [symbol, _, "at", coords] => vec![
+            SparseEntry {
+                key: encode_key(symbol)?,
+                value: ComplexNumber::new(1.0, 0.0),
+            },
+            SparseEntry {
+                key: RESULT_KEY,
+                value: extract_coordinates(coords)?,
+            },
+        ],
+        [symbol, _, delta, _, node] => vec![
+            SparseEntry {
+                key: encode_key(symbol)?,
+                value: ComplexNumber::new(1.0, 0.0),
+            },
+            SparseEntry {
+                key: encode_key(node)?,
+                value: ComplexNumber::new(-1.0, 0.0),
+            },
+            SparseEntry {
+                key: RESULT_KEY,
+                value: extract_coordinates(delta)?,
+            },
+        ],
+        [symbol, _, "between", node_a, _, node_b] => vec![
+            SparseEntry {
+                key: encode_key(symbol)?,
+                value: ComplexNumber::new(1.0, 0.0),
+            },
+            SparseEntry {
+                key: encode_key(node_a)?,
+                value: ComplexNumber::new(-0.5, 0.0),
+            },
+            SparseEntry {
+                key: encode_key(node_b)?,
+                value: ComplexNumber::new(-0.5, 0.0),
+            },
+            SparseEntry {
+                key: RESULT_KEY,
+                value: ComplexNumber::new(0.0, 0.0),
+            },
+        ],
+        _ => Err(InputFileError::from(
+            format!("Invalid input line: {}", line).as_str(),
+        ))?,
+    };
+    row.sort_unstable();
+
+    Ok(row)
+}
+
 /// Gets reduced row echelon form of the linear equations from the input.
 ///
 /// Errors:
 ///
 /// The function returns the following errors:
 ///
-/// * [`InputFileError::IOError`] if IO error occur.
+/// * [`InputFileError::IOError`] if an IO error occur.
 /// * [`InputFileError::IntParseError`] if an integer fails to parse.
 fn get_reduced_row_echelon_form<R: BufRead>(
     reader: &mut R,
@@ -301,60 +362,7 @@ fn get_reduced_row_echelon_form<R: BufRead>(
             continue;
         }
 
-        let mut row: Vec<_> = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-            [symbol, _, "at", coords] => [
-                SparseEntry {
-                    key: encode_key(symbol)?,
-                    value: ComplexNumber::new(1.0, 0.0),
-                },
-                SparseEntry {
-                    key: RESULT_KEY,
-                    value: extract_coordinates(coords)?,
-                },
-            ]
-            .into_iter()
-            .collect(),
-            [symbol, _, delta, _, node] => [
-                SparseEntry {
-                    key: encode_key(symbol)?,
-                    value: ComplexNumber::new(1.0, 0.0),
-                },
-                SparseEntry {
-                    key: encode_key(node)?,
-                    value: ComplexNumber::new(-1.0, 0.0),
-                },
-                SparseEntry {
-                    key: RESULT_KEY,
-                    value: extract_coordinates(delta)?,
-                },
-            ]
-            .into_iter()
-            .collect(),
-            [symbol, _, "between", node_a, _, node_b] => [
-                SparseEntry {
-                    key: encode_key(symbol)?,
-                    value: ComplexNumber::new(1.0, 0.0),
-                },
-                SparseEntry {
-                    key: encode_key(node_a)?,
-                    value: ComplexNumber::new(-0.5, 0.0),
-                },
-                SparseEntry {
-                    key: encode_key(node_b)?,
-                    value: ComplexNumber::new(-0.5, 0.0),
-                },
-                SparseEntry {
-                    key: RESULT_KEY,
-                    value: ComplexNumber::new(0.0, 0.0),
-                },
-            ]
-            .into_iter()
-            .collect(),
-            _ => Err(InputFileError::from(
-                format!("Invalid input line: {}", line).as_str(),
-            ))?,
-        };
-        row.sort_unstable();
+        let mut row = get_row_from_line(&line)?;
 
         let mut i = 0;
         while i < row.len() {
