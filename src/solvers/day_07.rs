@@ -2,8 +2,7 @@
 
 use super::{InputFileError, InputFileResult, Result};
 use complex_number::ComplexNumber;
-use hash::{BuildU64Hasher, U64HashMap};
-use std::collections::HashMap;
+use hash::U64HashMap;
 use std::io::{BufRead, Seek, SeekFrom};
 
 /// Module for the complex number.
@@ -239,7 +238,7 @@ const fn encode_string(key: &str) -> u64 {
 fn get_row_reductions<R: BufRead>(
     reader: &mut R,
 ) -> InputFileResult<U64HashMap<u64, Vec<(u64, ComplexNumber)>>> {
-    let mut row_reductions = HashMap::with_hasher(BuildU64Hasher);
+    let mut row_reductions = U64HashMap::default();
 
     for line in reader.lines() {
         let line = line.map_err(InputFileError::from)?;
