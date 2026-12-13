@@ -255,7 +255,10 @@ fn perform_row_reduction(
 /// IO errors from parsing input.
 fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
     let Some((x, y)) = coords.split_once(',') else {
-        Err(format!("Could not extract coordinates from: {}", coords).as_str())?
+        return Err(InputFileError::InvalidInput(format!(
+            "Could not extract coordinates from: {}",
+            coords
+        )));
     };
 
     let x = x.parse::<i32>()?;
@@ -273,12 +276,16 @@ fn encode_key(key: &str) -> InputFileResult<u64> {
     let mut result = 0;
 
     if key.len() > 6 {
-        return Err("Key cannot be over 6 characters.")?;
+        return Err(InputFileError::InvalidInput(
+            "Key cannot be over 6 characters.".to_string(),
+        ));
     }
 
     for c in key.bytes() {
         if !c.is_ascii_uppercase() {
-            return Err("Key can only contain uppercase alphabet.")?;
+            return Err(InputFileError::InvalidInput(
+                "Key can only contain uppercase alphabet.".to_string(),
+            ));
         }
         result = result * 27 + (c - b'A') as u64 + 1;
     }
