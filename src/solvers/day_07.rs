@@ -166,7 +166,8 @@ mod hash {
 ///
 /// Assumptions:
 ///
-/// Both the target and pivot rows are sorted by their keys.
+/// Both the target and pivot rows are sorted by their keys and the keys are unique within their
+/// collections.
 fn perform_row_reduction(
     target_row: &mut Vec<(u64, ComplexNumber)>,
     pivot_row: &Vec<(u64, ComplexNumber)>,
