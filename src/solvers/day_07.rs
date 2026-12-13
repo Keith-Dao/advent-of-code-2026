@@ -228,20 +228,21 @@ const RESULT_KEY: u64 = 0;
 
 /// Encodes the key into a u64, where the key only consists of uppercase alphabets and at most 6
 /// characters long.
-const fn encode_key(key: &str) -> u64 {
-    if key.is_empty() {
-        return 0;
-    }
-
+fn encode_key(key: &str) -> InputFileResult<u64> {
     let mut result = 0;
-    let mut i = 0;
-    while i < key.len() {
-        let c = key.as_bytes()[i];
-        result = result * 26 + (c - b'A') as u64;
-        i += 1;
+
+    if key.len() > 6 {
+        return Err("Key cannot be over 6 characters.")?;
     }
 
-    result + 1
+    for c in key.bytes() {
+        if !c.is_ascii_uppercase() {
+            return Err("Key can only contain uppercase alphabet.")?;
+        }
+        result = result * 27 + (c - b'A') as u64 + 1;
+    }
+
+    Ok(result)
 }
 
 /// Gets reduced row echelon form of the linear equations from the input.
@@ -266,22 +267,22 @@ fn get_reduced_row_echelon_form<R: BufRead>(
         let mut row: Vec<(u64, ComplexNumber)> =
             match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => [
-                    (encode_key(symbol), ComplexNumber::new(1.0, 0.0)),
+                    (encode_key(symbol)?, ComplexNumber::new(1.0, 0.0)),
                     (RESULT_KEY, extract_coordinates(coords)?),
                 ]
                 .into_iter()
                 .collect(),
                 [symbol, _, delta, _, node] => [
-                    (encode_key(symbol), ComplexNumber::new(1.0, 0.0)),
-                    (encode_key(node), ComplexNumber::new(-1.0, 0.0)),
+                    (encode_key(symbol)?, ComplexNumber::new(1.0, 0.0)),
+                    (encode_key(node)?, ComplexNumber::new(-1.0, 0.0)),
                     (RESULT_KEY, extract_coordinates(delta)?),
                 ]
                 .into_iter()
                 .collect(),
                 [symbol, _, "between", node_a, _, node_b] => [
-                    (encode_key(symbol), ComplexNumber::new(1.0, 0.0)),
-                    (encode_key(node_a), ComplexNumber::new(-0.5, 0.0)),
-                    (encode_key(node_b), ComplexNumber::new(-0.5, 0.0)),
+                    (encode_key(symbol)?, ComplexNumber::new(1.0, 0.0)),
+                    (encode_key(node_a)?, ComplexNumber::new(-0.5, 0.0)),
+                    (encode_key(node_b)?, ComplexNumber::new(-0.5, 0.0)),
                     (RESULT_KEY, ComplexNumber::new(0.0, 0.0)),
                 ]
                 .into_iter()
@@ -336,7 +337,7 @@ fn get_coordinate(
     reduced_row_echelon_form: &U64HashMap<Vec<(u64, ComplexNumber)>>,
     key: &str,
 ) -> InputFileResult<String> {
-    let encoded_key = encode_key(key);
+    let encoded_key = encode_key(key)?;
 
     reduced_row_echelon_form
         .get(&encoded_key)
