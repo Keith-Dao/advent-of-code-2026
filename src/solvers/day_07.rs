@@ -151,14 +151,12 @@ fn gaussian_elimination(
     pivot_row: &Vec<(u64, ComplexNumber)>,
     pivot_point: &u64,
 ) {
-    let mut i = 0;
-
-    if let Some(&(_, f)) = target_row
-        .iter()
-        .filter(|(key, _)| key == pivot_point)
-        .next()
+    if let Ok(i) = target_row.binary_search_by_key(&pivot_point, |(key, _)| key)
+        && let f = target_row[i].1
         && f.magnitude_squared() > 1e-9
     {
+        let mut i = 0;
+
         let mut new_values = Vec::new();
         for &(key, value) in pivot_row {
             while i < target_row.len() && target_row[i].0 < key {
