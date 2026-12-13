@@ -209,7 +209,7 @@ fn perform_row_reduction(
 ) {
     if let Ok(i) = target_row.binary_search_by_key(pivot_point, |entry| entry.key)
         && let pivot_value = target_row[i].value
-        && pivot_value.magnitude_squared() > 1e-9
+        && pivot_value.magnitude_squared() > f32::EPSILON
     {
         let mut i = 0;
 
@@ -233,7 +233,7 @@ fn perform_row_reduction(
 
         let mut i = 0;
         while i < target_row.len() {
-            if target_row[i].value.magnitude_squared() <= 1e-9 {
+            if target_row[i].value.magnitude_squared() <= f32::EPSILON {
                 target_row.swap_remove(i);
             } else {
                 i += 1;
@@ -375,7 +375,9 @@ fn get_reduced_row_echelon_form<R: BufRead>(
             value: pivot_value,
         }) = row
             .iter()
-            .filter(|entry| entry.key != RESULT_KEY && entry.value.magnitude_squared() > 1e-9)
+            .filter(|entry| {
+                entry.key != RESULT_KEY && entry.value.magnitude_squared() > f32::EPSILON
+            })
             .next()
         {
             for entry in row.iter_mut() {
