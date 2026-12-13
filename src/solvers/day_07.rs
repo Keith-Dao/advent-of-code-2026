@@ -435,17 +435,4 @@ mod tests {
 
         assert_eq!(expected, result);
     }
-
-    // #[rstest]
-    // #[case(
-    //     dedent!("
-    //     "),
-    //     "0",
-    // )]
-    // fn test_part_2(#[case] input: &str, #[case] expected: &str) {
-    //     let mut reader = io::Cursor::new(input);
-
-    //     let result = Solver::part_2(&mut reader).expect("Solver should not fail.");
-    //     assert_eq!(expected, result);
-    // }
 }
