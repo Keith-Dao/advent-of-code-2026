@@ -197,6 +197,9 @@ mod entry {
     }
 }
 
+/// The threshold for a near 0 magnitude value.
+const MAGNITUDE_THRESHOLD: f32 = 1e-5;
+
 /// Performs row reduction on the target row using the pivot row.
 ///
 /// Assumptions:
@@ -210,7 +213,7 @@ fn perform_row_reduction(
 ) {
     if let Ok(i) = target_row.binary_search_by_key(&pivot_point, |entry| entry.key)
         && let pivot_value = target_row[i].value
-        && pivot_value.magnitude_squared() > f32::EPSILON
+        && pivot_value.magnitude_squared() > MAGNITUDE_THRESHOLD
     {
         let mut i = 0;
 
@@ -234,7 +237,7 @@ fn perform_row_reduction(
 
         let mut i = 0;
         while i < target_row.len() {
-            if target_row[i].value.magnitude_squared() <= f32::EPSILON {
+            if target_row[i].value.magnitude_squared() <= MAGNITUDE_THRESHOLD {
                 target_row.swap_remove(i);
             } else {
                 i += 1;
@@ -385,7 +388,7 @@ fn get_reduced_row_echelon_form<R: BufRead>(
         }) = row
             .iter()
             .filter(|entry| {
-                entry.key != RESULT_KEY && entry.value.magnitude_squared() > f32::EPSILON
+                entry.key != RESULT_KEY && entry.value.magnitude_squared() > MAGNITUDE_THRESHOLD
             })
             .next()
         {
