@@ -293,6 +293,40 @@ fn get_row_reductions<R: BufRead>(
     Ok(row_reductions)
 }
 
+/// Gets the location's coordinates from the row reductions.
+///
+/// Errors:
+///
+/// This function will return an [`InputFileError::InvalidInput`] if the requested location cannot
+/// be resolved.
+fn get_coordinate(
+    row_reductions: &U64HashMap<u64, Vec<(u64, ComplexNumber)>>,
+    location: &str,
+) -> InputFileResult<String> {
+    let encoded_location = encode_string(location);
+
+    row_reductions
+        .get(&encoded_location)
+        .ok_or(InputFileError::InvalidInput(format!(
+            "Could not find \"{}\" in row_reductions.",
+            location
+        )))?
+        .iter()
+        .filter(|(key, _)| *key == 0)
+        .map(|(_, coord)| {
+            format!(
+                "{},{}",
+                coord.real.round_ties_even().trunc(),
+                coord.img.round_ties_even().trunc(),
+            )
+        })
+        .next()
+        .ok_or(InputFileError::InvalidInput(format!(
+            "Could not get answer for \"{}\".",
+            location
+        )))
+}
+
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
@@ -343,35 +377,13 @@ where
     fn part_1(&mut self) -> Result<String> {
         let rows = self.get_or_make_row_reductions()?;
 
-        let result = rows[&encode_string("SHOVEL")]
-            .iter()
-            .filter(|(key, _)| *key == 0)
-            .map(|(_, x)| x)
-            .next()
-            .unwrap();
-
-        return Ok(format!(
-            "{},{}",
-            result.real.round_ties_even().trunc(),
-            result.img.round_ties_even().trunc()
-        ));
+        Ok(get_coordinate(&rows, "SHOVEL")?)
     }
 
     fn part_2(&mut self) -> Result<String> {
         let rows = self.get_or_make_row_reductions()?;
 
-        let result = rows[&encode_string("X")]
-            .iter()
-            .filter(|(key, _)| *key == 0)
-            .map(|(_, x)| x)
-            .next()
-            .unwrap();
-
-        return Ok(format!(
-            "{},{}",
-            result.real.round_ties_even().trunc(),
-            result.img.round_ties_even().trunc()
-        ));
+        Ok(get_coordinate(&rows, "X")?)
     }
 }
 
