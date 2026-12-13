@@ -163,6 +163,7 @@ mod hash {
     pub(super) type U64HashMap<V> = HashMap<u64, V, BuildU64Hasher>;
 }
 
+/// Module for a sparse entry.
 mod entry {
     use super::complex_number::ComplexNumber;
 
