@@ -162,7 +162,12 @@ mod hash {
     pub(super) type U64HashMap<V> = HashMap<u64, V, BuildU64Hasher>;
 }
 
-fn gaussian_elimination(
+/// Performs row reduction on the target row using the pivot row.
+///
+/// Assumptions:
+///
+/// Both the target and pivot rows are sorted by their keys.
+fn perform_row_reduction(
     target_row: &mut Vec<(u64, ComplexNumber)>,
     pivot_row: &Vec<(u64, ComplexNumber)>,
     pivot_point: &u64,
@@ -221,7 +226,9 @@ fn extract_coordinates(coords: &str) -> InputFileResult<ComplexNumber> {
 /// The key used to store the result.
 const RESULT_KEY: u64 = 0;
 
-const fn encode_string(key: &str) -> u64 {
+/// Encodes the key into a u64, where the key only consists of uppercase alphabets and at most 6
+/// characters long.
+const fn encode_key(key: &str) -> u64 {
     if key.is_empty() {
         return 0;
     }
@@ -237,11 +244,18 @@ const fn encode_string(key: &str) -> u64 {
     result + 1
 }
 
-/// Gets the row reductions from the input.
-fn get_row_reductions<R: BufRead>(
+/// Gets reduced row echelon form of the linear equations from the input.
+///
+/// Errors:
+///
+/// The function returns the following errors:
+///
+/// * [`InputFileError::IOError`] if IO error occur.
+/// * [`InputFileError::IntParseError`] if an integer fails to parse.
+fn get_reduced_row_echelon_form<R: BufRead>(
     reader: &mut R,
 ) -> InputFileResult<U64HashMap<Vec<(u64, ComplexNumber)>>> {
-    let mut row_reductions = U64HashMap::default();
+    let mut reduced_row_echelon_form = U64HashMap::default();
 
     for line in reader.lines() {
         let line = line.map_err(InputFileError::from)?;
@@ -252,22 +266,22 @@ fn get_row_reductions<R: BufRead>(
         let mut row: Vec<(u64, ComplexNumber)> =
             match line.split_whitespace().collect::<Vec<_>>().as_slice() {
                 [symbol, _, "at", coords] => [
-                    (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
+                    (encode_key(symbol), ComplexNumber::new(1.0, 0.0)),
                     (RESULT_KEY, extract_coordinates(coords)?),
                 ]
                 .into_iter()
                 .collect(),
                 [symbol, _, delta, _, node] => [
-                    (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
-                    (encode_string(node), ComplexNumber::new(-1.0, 0.0)),
+                    (encode_key(symbol), ComplexNumber::new(1.0, 0.0)),
+                    (encode_key(node), ComplexNumber::new(-1.0, 0.0)),
                     (RESULT_KEY, extract_coordinates(delta)?),
                 ]
                 .into_iter()
                 .collect(),
                 [symbol, _, "between", node_a, _, node_b] => [
-                    (encode_string(symbol), ComplexNumber::new(1.0, 0.0)),
-                    (encode_string(node_a), ComplexNumber::new(-0.5, 0.0)),
-                    (encode_string(node_b), ComplexNumber::new(-0.5, 0.0)),
+                    (encode_key(symbol), ComplexNumber::new(1.0, 0.0)),
+                    (encode_key(node_a), ComplexNumber::new(-0.5, 0.0)),
+                    (encode_key(node_b), ComplexNumber::new(-0.5, 0.0)),
                     (RESULT_KEY, ComplexNumber::new(0.0, 0.0)),
                 ]
                 .into_iter()
@@ -282,9 +296,9 @@ fn get_row_reductions<R: BufRead>(
         while i < row.len() {
             let (pivot_point, _) = row[i];
             if pivot_point != RESULT_KEY
-                && let Some(pivot_row) = row_reductions.get(&pivot_point)
+                && let Some(pivot_row) = reduced_row_echelon_form.get(&pivot_point)
             {
-                gaussian_elimination(&mut row, pivot_row, &pivot_point);
+                perform_row_reduction(&mut row, pivot_row, &pivot_point);
                 i = 0;
                 continue;
             }
@@ -301,34 +315,34 @@ fn get_row_reductions<R: BufRead>(
                 *value /= pivot_value;
             }
 
-            for target_row in row_reductions.values_mut() {
-                gaussian_elimination(target_row, &row, &pivot_point);
+            for target_row in reduced_row_echelon_form.values_mut() {
+                perform_row_reduction(target_row, &row, &pivot_point);
             }
 
-            row_reductions.insert(pivot_point, row);
+            reduced_row_echelon_form.insert(pivot_point, row);
         }
     }
 
-    Ok(row_reductions)
+    Ok(reduced_row_echelon_form)
 }
 
-/// Gets the location's coordinates from the row reductions.
+/// Gets the key's coordinates from the reduced row echelon form.
 ///
 /// Errors:
 ///
 /// This function will return an [`InputFileError::InvalidInput`] if the requested location cannot
 /// be resolved.
 fn get_coordinate(
-    row_reductions: &U64HashMap<Vec<(u64, ComplexNumber)>>,
-    location: &str,
+    reduced_row_echelon_form: &U64HashMap<Vec<(u64, ComplexNumber)>>,
+    key: &str,
 ) -> InputFileResult<String> {
-    let encoded_location = encode_string(location);
+    let encoded_key = encode_key(key);
 
-    row_reductions
-        .get(&encoded_location)
+    reduced_row_echelon_form
+        .get(&encoded_key)
         .ok_or(InputFileError::InvalidInput(format!(
             "Could not find \"{}\" in row_reductions.",
-            location
+            key
         )))?
         .iter()
         .filter(|(key, _)| *key == RESULT_KEY)
@@ -342,31 +356,31 @@ fn get_coordinate(
         .next()
         .ok_or(InputFileError::InvalidInput(format!(
             "Could not get answer for \"{}\".",
-            location
+            key
         )))
 }
 
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
-    row_reductions: Option<U64HashMap<Vec<(u64, ComplexNumber)>>>,
+    reduced_row_echelon_form: Option<U64HashMap<Vec<(u64, ComplexNumber)>>>,
 }
 
 impl<R: BufRead> Solver<R> {
-    /// Gets the row reductions or makes it if it has not been created.
+    /// Gets the reduced row echelon form, or makes it if it has not been created.
     ///
     /// Errors:
     ///
-    /// See [`get_row_reductions`].
-    fn get_or_make_row_reductions(
+    /// See [`get_reduced_row_echelon_form`].
+    fn get_or_make_reduced_row_echelon_form(
         &mut self,
     ) -> InputFileResult<&U64HashMap<Vec<(u64, ComplexNumber)>>> {
-        if self.row_reductions.is_none() {
-            self.row_reductions = Some(get_row_reductions(&mut self.reader)?);
+        if self.reduced_row_echelon_form.is_none() {
+            self.reduced_row_echelon_form = Some(get_reduced_row_echelon_form(&mut self.reader)?);
         }
 
         Ok(self
-            .row_reductions
+            .reduced_row_echelon_form
             .as_ref()
             .expect("Row reduction was just created."))
     }
@@ -379,7 +393,7 @@ where
     fn new(reader: R) -> Self {
         Self {
             reader,
-            row_reductions: None,
+            reduced_row_echelon_form: None,
         }
     }
 
@@ -394,13 +408,13 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        let rows = self.get_or_make_row_reductions()?;
+        let rows = self.get_or_make_reduced_row_echelon_form()?;
 
         Ok(get_coordinate(&rows, "SHOVEL")?)
     }
 
     fn part_2(&mut self) -> Result<String> {
-        let rows = self.get_or_make_row_reductions()?;
+        let rows = self.get_or_make_reduced_row_echelon_form()?;
 
         Ok(get_coordinate(&rows, "X")?)
     }
