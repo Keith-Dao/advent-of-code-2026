@@ -2,6 +2,7 @@
 
 use super::{InputFileError, InputFileResult, Result};
 use complex_number::ComplexNumber;
+use entry::SparseEntry;
 use hash::U64HashMap;
 use std::io::{BufRead, Seek, SeekFrom};
 
@@ -162,6 +163,39 @@ mod hash {
     pub(super) type U64HashMap<V> = HashMap<u64, V, BuildU64Hasher>;
 }
 
+mod entry {
+    use super::complex_number::ComplexNumber;
+
+    #[derive(Clone, Copy)]
+    pub(super) struct SparseEntry {
+        /// The key of the entry.
+        pub(super) key: u64,
+
+        /// The value of the entry.
+        pub(super) value: ComplexNumber,
+    }
+
+    impl PartialEq for SparseEntry {
+        fn eq(&self, other: &Self) -> bool {
+            self.key == other.key
+        }
+    }
+
+    impl Eq for SparseEntry {}
+
+    impl Ord for SparseEntry {
+        fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+            self.key.cmp(&other.key)
+        }
+    }
+
+    impl PartialOrd for SparseEntry {
+        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+}
+
 /// Performs row reduction on the target row using the pivot row.
 ///
 /// Assumptions:
@@ -169,42 +203,44 @@ mod hash {
 /// Both the target and pivot rows are sorted by their keys and the keys are unique within their
 /// collections.
 fn perform_row_reduction(
-    target_row: &mut Vec<(u64, ComplexNumber)>,
-    pivot_row: &Vec<(u64, ComplexNumber)>,
+    target_row: &mut Vec<SparseEntry>,
+    pivot_row: &Vec<SparseEntry>,
     pivot_point: &u64,
 ) {
-    if let Ok(i) = target_row.binary_search_by_key(&pivot_point, |(key, _)| key)
-        && let (_, f) = target_row[i]
+    if let Ok(i) = target_row.binary_search_by_key(pivot_point, |entry| entry.key)
+        && let f = target_row[i].value
         && f.magnitude_squared() > 1e-9
     {
         let mut i = 0;
 
         let mut new_values = Vec::new();
-        for &(key, value) in pivot_row {
-            while i < target_row.len() && target_row[i].0 < key {
+        for &entry in pivot_row {
+            while i < target_row.len() && target_row[i] < entry {
                 i += 1;
             }
 
-            let value = f * value;
-            if i == target_row.len() || target_row[i].0 != key {
-                new_values.push((key, -value));
+            let value = f * entry.value;
+            if i == target_row.len() || target_row[i] != entry {
+                new_values.push(SparseEntry {
+                    key: entry.key,
+                    value: -value,
+                });
             } else {
-                target_row[i].1 -= value;
+                target_row[i].value -= value;
                 i += 1;
             }
         }
 
         let mut i = 0;
         while i < target_row.len() {
-            if target_row[i].1.magnitude_squared() <= 1e-9 {
+            if target_row[i].value.magnitude_squared() <= 1e-9 {
                 target_row.swap_remove(i);
             } else {
                 i += 1;
             }
         }
         target_row.extend_from_slice(&new_values);
-
-        target_row.sort_by_key(|x| x.0);
+        target_row.sort();
     }
 }
 
@@ -256,7 +292,7 @@ fn encode_key(key: &str) -> InputFileResult<u64> {
 /// * [`InputFileError::IntParseError`] if an integer fails to parse.
 fn get_reduced_row_echelon_form<R: BufRead>(
     reader: &mut R,
-) -> InputFileResult<U64HashMap<Vec<(u64, ComplexNumber)>>> {
+) -> InputFileResult<U64HashMap<Vec<SparseEntry>>> {
     let mut reduced_row_echelon_form = U64HashMap::default();
 
     for line in reader.lines() {
@@ -265,38 +301,64 @@ fn get_reduced_row_echelon_form<R: BufRead>(
             continue;
         }
 
-        let mut row: Vec<(u64, ComplexNumber)> =
-            match line.split_whitespace().collect::<Vec<_>>().as_slice() {
-                [symbol, _, "at", coords] => [
-                    (encode_key(symbol)?, ComplexNumber::new(1.0, 0.0)),
-                    (RESULT_KEY, extract_coordinates(coords)?),
-                ]
-                .into_iter()
-                .collect(),
-                [symbol, _, delta, _, node] => [
-                    (encode_key(symbol)?, ComplexNumber::new(1.0, 0.0)),
-                    (encode_key(node)?, ComplexNumber::new(-1.0, 0.0)),
-                    (RESULT_KEY, extract_coordinates(delta)?),
-                ]
-                .into_iter()
-                .collect(),
-                [symbol, _, "between", node_a, _, node_b] => [
-                    (encode_key(symbol)?, ComplexNumber::new(1.0, 0.0)),
-                    (encode_key(node_a)?, ComplexNumber::new(-0.5, 0.0)),
-                    (encode_key(node_b)?, ComplexNumber::new(-0.5, 0.0)),
-                    (RESULT_KEY, ComplexNumber::new(0.0, 0.0)),
-                ]
-                .into_iter()
-                .collect(),
-                _ => Err(InputFileError::from(
-                    format!("Invalid input line: {}", line).as_str(),
-                ))?,
-            };
-        row.sort_unstable_by_key(|(key, _)| *key);
+        let mut row: Vec<_> = match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+            [symbol, _, "at", coords] => [
+                SparseEntry {
+                    key: encode_key(symbol)?,
+                    value: ComplexNumber::new(1.0, 0.0),
+                },
+                SparseEntry {
+                    key: RESULT_KEY,
+                    value: extract_coordinates(coords)?,
+                },
+            ]
+            .into_iter()
+            .collect(),
+            [symbol, _, delta, _, node] => [
+                SparseEntry {
+                    key: encode_key(symbol)?,
+                    value: ComplexNumber::new(1.0, 0.0),
+                },
+                SparseEntry {
+                    key: encode_key(node)?,
+                    value: ComplexNumber::new(-1.0, 0.0),
+                },
+                SparseEntry {
+                    key: RESULT_KEY,
+                    value: extract_coordinates(delta)?,
+                },
+            ]
+            .into_iter()
+            .collect(),
+            [symbol, _, "between", node_a, _, node_b] => [
+                SparseEntry {
+                    key: encode_key(symbol)?,
+                    value: ComplexNumber::new(1.0, 0.0),
+                },
+                SparseEntry {
+                    key: encode_key(node_a)?,
+                    value: ComplexNumber::new(-0.5, 0.0),
+                },
+                SparseEntry {
+                    key: encode_key(node_b)?,
+                    value: ComplexNumber::new(-0.5, 0.0),
+                },
+                SparseEntry {
+                    key: RESULT_KEY,
+                    value: ComplexNumber::new(0.0, 0.0),
+                },
+            ]
+            .into_iter()
+            .collect(),
+            _ => Err(InputFileError::from(
+                format!("Invalid input line: {}", line).as_str(),
+            ))?,
+        };
+        row.sort_unstable();
 
         let mut i = 0;
         while i < row.len() {
-            let (pivot_point, _) = row[i];
+            let pivot_point = row[i].key;
             if pivot_point != RESULT_KEY
                 && let Some(pivot_row) = reduced_row_echelon_form.get(&pivot_point)
             {
@@ -308,13 +370,16 @@ fn get_reduced_row_echelon_form<R: BufRead>(
             i += 1;
         }
 
-        if let Some(&(pivot_point, pivot_value)) = row
+        if let Some(&SparseEntry {
+            key: pivot_point,
+            value: pivot_value,
+        }) = row
             .iter()
-            .filter(|(key, coordinate)| *key != RESULT_KEY && coordinate.magnitude_squared() > 1e-9)
+            .filter(|entry| entry.key != RESULT_KEY && entry.value.magnitude_squared() > 1e-9)
             .next()
         {
-            for (_, value) in row.iter_mut() {
-                *value /= pivot_value;
+            for entry in row.iter_mut() {
+                entry.value /= pivot_value;
             }
 
             for target_row in reduced_row_echelon_form.values_mut() {
@@ -335,7 +400,7 @@ fn get_reduced_row_echelon_form<R: BufRead>(
 /// This function will return an [`InputFileError::InvalidInput`] if the requested location cannot
 /// be resolved.
 fn get_coordinate(
-    reduced_row_echelon_form: &U64HashMap<Vec<(u64, ComplexNumber)>>,
+    reduced_row_echelon_form: &U64HashMap<Vec<SparseEntry>>,
     key: &str,
 ) -> InputFileResult<String> {
     let encoded_key = encode_key(key)?;
@@ -347,12 +412,12 @@ fn get_coordinate(
             key
         )))?
         .iter()
-        .filter(|(key, _)| *key == RESULT_KEY)
-        .map(|(_, coord)| {
+        .filter(|entry| entry.key == RESULT_KEY)
+        .map(|entry| {
             format!(
                 "{},{}",
-                coord.real.round_ties_even().trunc(),
-                coord.img.round_ties_even().trunc(),
+                entry.value.real.round_ties_even().trunc(),
+                entry.value.img.round_ties_even().trunc(),
             )
         })
         .next()
@@ -365,7 +430,7 @@ fn get_coordinate(
 /// Day 7 solver.
 pub struct Solver<R> {
     reader: R,
-    reduced_row_echelon_form: Option<U64HashMap<Vec<(u64, ComplexNumber)>>>,
+    reduced_row_echelon_form: Option<U64HashMap<Vec<SparseEntry>>>,
 }
 
 impl<R: BufRead> Solver<R> {
@@ -376,7 +441,7 @@ impl<R: BufRead> Solver<R> {
     /// See [`get_reduced_row_echelon_form`].
     fn get_or_make_reduced_row_echelon_form(
         &mut self,
-    ) -> InputFileResult<&U64HashMap<Vec<(u64, ComplexNumber)>>> {
+    ) -> InputFileResult<&U64HashMap<Vec<SparseEntry>>> {
         if self.reduced_row_echelon_form.is_none() {
             self.reduced_row_echelon_form = Some(get_reduced_row_echelon_form(&mut self.reader)?);
         }
