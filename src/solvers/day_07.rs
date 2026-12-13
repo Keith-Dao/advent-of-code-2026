@@ -152,7 +152,7 @@ fn gaussian_elimination(
     pivot_point: &u64,
 ) {
     if let Ok(i) = target_row.binary_search_by_key(&pivot_point, |(key, _)| key)
-        && let f = target_row[i].1
+        && let (_, f) = target_row[i]
         && f.magnitude_squared() > 1e-9
     {
         let mut i = 0;
@@ -257,7 +257,7 @@ fn get_row_reductions<R: BufRead>(
                     format!("Invalid input line: {}", line).as_str(),
                 ))?,
             };
-        row.sort_unstable_by_key(|x| x.0);
+        row.sort_unstable_by_key(|(key, _)| *key);
 
         let mut i = 0;
         while i < row.len() {
@@ -278,8 +278,8 @@ fn get_row_reductions<R: BufRead>(
             .filter(|(symbol, location)| *symbol != 0 && location.magnitude_squared() > 1e-9)
             .next()
         {
-            for value in row.iter_mut() {
-                value.1 /= pivot_value;
+            for (_, value) in row.iter_mut() {
+                *value /= pivot_value;
             }
 
             for target_row in row_reductions.values_mut() {
