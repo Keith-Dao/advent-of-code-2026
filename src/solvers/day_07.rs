@@ -208,8 +208,8 @@ fn perform_row_reduction(
     pivot_point: &u64,
 ) {
     if let Ok(i) = target_row.binary_search_by_key(pivot_point, |entry| entry.key)
-        && let f = target_row[i].value
-        && f.magnitude_squared() > 1e-9
+        && let pivot_value = target_row[i].value
+        && pivot_value.magnitude_squared() > 1e-9
     {
         let mut i = 0;
 
@@ -219,7 +219,7 @@ fn perform_row_reduction(
                 i += 1;
             }
 
-            let value = f * entry.value;
+            let value = pivot_value * entry.value;
             if i == target_row.len() || target_row[i] != entry {
                 new_values.push(SparseEntry {
                     key: entry.key,
