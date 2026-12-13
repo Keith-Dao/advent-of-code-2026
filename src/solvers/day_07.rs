@@ -385,13 +385,9 @@ fn get_reduced_row_echelon_form<R: BufRead>(
         if let Some(&SparseEntry {
             key: pivot_point,
             value: pivot_value,
-        }) = row
-            .iter()
-            .filter(|entry| {
-                entry.key != RESULT_KEY && entry.value.magnitude_squared() > MAGNITUDE_THRESHOLD
-            })
-            .next()
-        {
+        }) = row.iter().find(|entry| {
+            entry.key != RESULT_KEY && entry.value.magnitude_squared() > MAGNITUDE_THRESHOLD
+        }) {
             for entry in row.iter_mut() {
                 entry.value /= pivot_value;
             }
@@ -426,7 +422,7 @@ fn get_coordinate(
             key
         )))?
         .iter()
-        .filter(|entry| entry.key == RESULT_KEY)
+        .find(|entry| entry.key == RESULT_KEY)
         .map(|entry| {
             format!(
                 "{},{}",
@@ -434,7 +430,6 @@ fn get_coordinate(
                 entry.value.img.round_ties_even().trunc(),
             )
         })
-        .next()
         .ok_or(InputFileError::InvalidInput(format!(
             "Could not get answer for \"{}\".",
             key
