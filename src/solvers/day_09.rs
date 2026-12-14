@@ -1,8 +1,216 @@
 //! The day 9 solver.
 
 use super::{InputFileError, InputFileResult, Result};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::fmt::Debug;
 use std::io::{BufRead, Seek, SeekFrom};
+use std::ops::BitOr;
+
+#[derive(Clone, Copy, PartialEq)]
+struct DirectionsMask(u8);
+
+impl DirectionsMask {
+    const NONE: Self = Self(0);
+    const UP: Self = Self(1 << 0);
+    const DOWN: Self = Self(1 << 1);
+    const LEFT: Self = Self(1 << 2);
+    const RIGHT: Self = Self(1 << 3);
+    const ALL: Self = Self::UP
+        .union(Self::DOWN)
+        .union(Self::LEFT)
+        .union(Self::RIGHT);
+    const VERTICAL: Self = DirectionsMask::UP.union(DirectionsMask::DOWN);
+    const HORIZONTAL: Self = DirectionsMask::LEFT.union(DirectionsMask::RIGHT);
+    const BELOW_RIGHT: Self = DirectionsMask::DOWN.union(DirectionsMask::RIGHT);
+    const BELOW_LEFT: Self = DirectionsMask::DOWN.union(DirectionsMask::LEFT);
+    const ABOVE_RIGHT: Self = DirectionsMask::UP.union(DirectionsMask::RIGHT);
+    const ABOVE_LEFT: Self = DirectionsMask::UP.union(DirectionsMask::LEFT);
+
+    /// Gets the number of directions set.
+    const fn get_direction_count(&self) -> u32 {
+        self.0.count_ones()
+    }
+
+    /// Gets the individual directions.
+    fn get_directions(&self) -> Vec<Self> {
+        let mut result = Vec::with_capacity(4);
+
+        let mut mask = self.0;
+        while mask > 0 {
+            let lsb = mask & (!mask + 1);
+            result.push(Self(lsb));
+            mask -= lsb;
+        }
+
+        result
+    }
+
+    /// Creates a direction mask from coordinate changes.
+    fn from_coordinate_change(coordinate_change: (isize, isize)) -> InputFileResult<Self> {
+        match coordinate_change {
+            (-1, 0) => Ok(Self::UP),
+            (1, 0) => Ok(Self::DOWN),
+            (0, -1) => Ok(Self::LEFT),
+            (0, 1) => Ok(Self::RIGHT),
+            _ => Err(InputFileError::InvalidInput(format!(
+                "Invalid coordinate change: {:?}",
+                coordinate_change
+            ))),
+        }
+    }
+
+    /// Get the coordinate change for a mask with one direction.
+    ///
+    /// Errors:
+    ///
+    /// A [`InputFileError::InvalidInput`] is returned if this function is called on a direction
+    /// mask that does not have exactly one direction.
+    fn get_coordinate_change(&self) -> InputFileResult<(isize, isize)> {
+        match *self {
+            Self::UP => Ok((-1, 0)),
+            Self::DOWN => Ok((1, 0)),
+            Self::LEFT => Ok((0, -1)),
+            Self::RIGHT => Ok((0, 1)),
+            _ => Err(InputFileError::InvalidInput(format!(
+                "get_coordinate_change can only be used for a single direction. Use get_coordinate_changes instead."
+            ))),
+        }
+    }
+
+    /// Gets the opposite direction of a single direction.
+    fn get_opposite_direction(&self) -> InputFileResult<Self> {
+        match *self {
+            Self::UP => Ok(Self::DOWN),
+            Self::DOWN => Ok(Self::UP),
+            Self::LEFT => Ok(Self::RIGHT),
+            Self::RIGHT => Ok(Self::LEFT),
+            _ => Err(InputFileError::InvalidInput(format!(
+                "get_opposite_direction can only be used for a single direction."
+            ))),
+        }
+    }
+
+    /// Checks if a direction mask contains the given directions.
+    fn contains(&self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// Removes directions from the mask.
+    fn remove(&self, other: Self) -> Self {
+        Self(self.0 ^ (self.0 & other.0))
+    }
+
+    /// Applies a single direction to a coordinate to get the new coordinate.
+    fn apply_to_coordinate(&self, coordinate: (isize, isize)) -> InputFileResult<(isize, isize)> {
+        let coordinate_change = self.get_coordinate_change()?;
+        Ok((
+            coordinate.0 + coordinate_change.0,
+            coordinate.1 + coordinate_change.1,
+        ))
+    }
+
+    /// Unions the direction mask.
+    const fn union(self, rhs: Self) -> Self {
+        Self(self.0 | rhs.0)
+    }
+}
+
+impl Debug for DirectionsMask {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:4b}", self.0)
+    }
+}
+
+impl BitOr for DirectionsMask {
+    type Output = DirectionsMask;
+
+    fn bitor(self, rhs: Self) -> Self::Output {
+        self.union(rhs)
+    }
+}
+
+/// The possible tile types.
+enum Tile {
+    Obstruction,
+    Damaged,
+    Vertical,
+    Horizontal,
+    BelowRight,
+    BelowLeft,
+    AboveRight,
+    AboveLeft,
+}
+
+impl TryFrom<u8> for Tile {
+    type Error = InputFileError;
+
+    fn try_from(value: u8) -> InputFileResult<Self> {
+        match value {
+            b'#' => Ok(Self::Obstruction),
+            b'.' => Ok(Self::Damaged),
+            b'|' => Ok(Self::Vertical),
+            b'-' => Ok(Self::Horizontal),
+            b'F' => Ok(Self::BelowRight),
+            b'7' => Ok(Self::BelowLeft),
+            b'L' => Ok(Self::AboveRight),
+            b'J' => Ok(Self::AboveLeft),
+            _ => Err(InputFileError::InvalidInput(format!(
+                "Invalid byte: {}",
+                value
+            ))),
+        }
+    }
+}
+
+impl TryFrom<DirectionsMask> for Tile {
+    type Error = InputFileError;
+
+    fn try_from(value: DirectionsMask) -> InputFileResult<Self> {
+        match value {
+            DirectionsMask::ALL => Ok(Self::Damaged),
+            DirectionsMask::VERTICAL => Ok(Self::Vertical),
+            DirectionsMask::HORIZONTAL => Ok(Self::Horizontal),
+            DirectionsMask::BELOW_RIGHT => Ok(Self::BelowRight),
+            DirectionsMask::BELOW_LEFT => Ok(Self::BelowLeft),
+            DirectionsMask::ABOVE_RIGHT => Ok(Self::AboveRight),
+            DirectionsMask::ABOVE_LEFT => Ok(Self::AboveLeft),
+            DirectionsMask::NONE => Ok(Self::Obstruction),
+            _ => Err(InputFileError::InvalidInput(format!(
+                "Invalid direction mask: {:04b}",
+                value.0,
+            ))),
+        }
+    }
+}
+
+impl Tile {
+    /// Gets the base print cost for a tile.
+    fn get_base_print_cost(&self) -> usize {
+        match self {
+            Self::Vertical => 2,
+            Self::Horizontal => 3,
+            Self::BelowRight => 5,
+            Self::BelowLeft => 7,
+            Self::AboveRight => 11,
+            Self::AboveLeft => 13,
+            _ => 0,
+        }
+    }
+
+    /// Gets the possible directions.
+    fn get_directions(&self) -> DirectionsMask {
+        match self {
+            Self::Damaged => DirectionsMask::ALL,
+            Self::Vertical => DirectionsMask::VERTICAL,
+            Self::Horizontal => DirectionsMask::HORIZONTAL,
+            Self::BelowRight => DirectionsMask::BELOW_RIGHT,
+            Self::BelowLeft => DirectionsMask::BELOW_LEFT,
+            Self::AboveRight => DirectionsMask::ABOVE_RIGHT,
+            Self::AboveLeft => DirectionsMask::ABOVE_LEFT,
+            Self::Obstruction => DirectionsMask::NONE,
+        }
+    }
+}
 
 fn is_blocked_above(c: u8) -> bool {
     match c {
@@ -44,18 +252,6 @@ fn get_base_print(c: u8) -> usize {
     }
 }
 
-fn get_dir(c: u8) -> Vec<(isize, isize)> {
-    match c {
-        b'.' => vec![(0, 1), (0, -1), (1, 0), (-1, 0)],
-        b'|' => vec![(1, 0), (-1, 0)],
-        b'-' => vec![(0, 1), (0, -1)],
-        b'F' => vec![(1, 0), (0, 1)],
-        b'7' => vec![(1, 0), (0, -1)],
-        b'L' => vec![(-1, 0), (0, 1)],
-        b'J' => vec![(-1, 0), (0, -1)],
-        _ => vec![],
-    }
-}
 /// Day 9 solver.
 pub struct Solver<R> {
     reader: R,
@@ -179,10 +375,7 @@ where
 
                 graph.insert(
                     (i as isize, j as isize),
-                    get_dir(c)
-                        .into_iter()
-                        .map(|(d_i, d_j)| (i as isize + d_i, j as isize + d_j))
-                        .collect::<HashSet<_>>(),
+                    Tile::try_from(c)?.get_directions(),
                 );
             }
         }
@@ -194,42 +387,66 @@ where
             let keys = graph.keys().copied().collect::<Vec<_>>();
 
             for current in keys {
-                if graph[&current].len() == 2 {
+                if graph[&current].get_direction_count() == 2 {
                     continue;
                 }
 
                 *graph.get_mut(&current).unwrap() = graph[&current]
-                    .iter()
-                    .filter(|position| {
-                        graph.contains_key(position) && graph[position].contains(&current)
+                    .get_directions()
+                    .into_iter()
+                    .filter(|direction| {
+                        let new_position = direction
+                            .apply_to_coordinate(current)
+                            .expect("get_directions results are all single directions.");
+                        graph.contains_key(&new_position)
+                            && graph[&new_position].contains(
+                                direction
+                                    .get_opposite_direction()
+                                    .expect("get_direction results are all single directions."),
+                            )
                     })
-                    .copied()
-                    .collect();
+                    .fold(DirectionsMask::NONE, |result, direction| result | direction);
 
                 let done_adjacent = graph[&current]
-                    .iter()
-                    .filter(|position| graph[*position].len() == 2)
-                    .copied()
-                    .collect::<HashSet<_>>();
+                    .get_directions()
+                    .into_iter()
+                    .filter(|direction| {
+                        let new_position = direction
+                            .apply_to_coordinate(current)
+                            .expect("get_directions results are all single directions.");
+                        graph[&new_position].get_direction_count() == 2
+                    })
+                    .fold(DirectionsMask::NONE, |result, direction| result | direction);
 
-                if done_adjacent.len() == 2 {
+                if done_adjacent.get_direction_count() == 2 {
                     *graph.get_mut(&current).unwrap() = done_adjacent;
-                } else if done_adjacent.len() == 1 {
+                } else if done_adjacent.get_direction_count() == 1 {
                     let mut node_1 = current;
-                    let mut node_2 = done_adjacent.into_iter().next().unwrap();
-                    while graph[&node_2].len() == 2 {
+                    let mut node_2 = done_adjacent.apply_to_coordinate(current)?;
+                    while graph[&node_2].get_direction_count() == 2 {
                         (node_1, node_2) = (
                             node_2,
                             graph[&node_2]
-                                .iter()
-                                .filter(|position| **position != node_1)
-                                .next()
-                                .copied()
+                                .get_directions()
+                                .into_iter()
+                                .map(|direction| {
+                                    direction
+                                        .apply_to_coordinate(node_2)
+                                        .expect("get_directions results are all single directions.")
+                                })
+                                .find(|&position| position != node_1)
                                 .unwrap(),
-                        )
+                        );
                     }
 
-                    graph.get_mut(&current).unwrap().remove(&node_2);
+                    if let Some(mask) = graph.get_mut(&current) {
+                        let coordinate_change = (node_2.0 - current.0, node_2.1 - current.1);
+                        if let Ok(direction_mask) =
+                            DirectionsMask::from_coordinate_change(coordinate_change)
+                        {
+                            *mask = mask.remove(direction_mask);
+                        }
+                    }
                 }
 
                 has_change = true;
@@ -239,31 +456,9 @@ where
         let mut result = 0;
         for ((i, j), adjacent) in graph {
             let position_factor = 1 + i + j * 1000;
-            let mut direction = [false; 4];
-            let left = 0;
-            let right = 1;
-            let up = 2;
-            let down = 3;
+            let tile = Tile::try_from(adjacent)?;
 
-            for (o_i, o_j) in adjacent {
-                direction[if o_i == i {
-                    if o_j < j { left } else { right }
-                } else {
-                    if o_i < i { up } else { down }
-                }] = true;
-            }
-
-            let c = match direction {
-                [true, true, false, false] => b'-',
-                [true, false, true, false] => b'J',
-                [true, false, false, true] => b'7',
-                [false, true, true, false] => b'L',
-                [false, true, false, true] => b'F',
-                [false, false, true, true] => b'|',
-                _ => panic!("Invalid state {} {} {:?}", i, j, direction),
-            };
-
-            result += position_factor as usize * get_base_print(c);
+            result += position_factor as usize * tile.get_base_print_cost();
         }
 
         Ok(result.to_string())
