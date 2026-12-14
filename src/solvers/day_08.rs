@@ -14,49 +14,26 @@ struct Input {
 fn parse_input<R: BufRead>(reader: &mut R) -> InputFileResult<Input> {
     let mut buffer = String::with_capacity(25);
 
-    if reader.read_line(&mut buffer)? == 0 {
-        return Err(InputFileError::InvalidInput(
-            "Missing seed line.".to_string(),
-        ));
-    }
+    let mut read_field = |field_name: &str| {
+        buffer.clear();
+        if reader.read_line(&mut buffer)? == 0 {
+            return Err(InputFileError::InvalidInput(format!(
+                "Missing {} line.",
+                field_name
+            )));
+        }
 
-    let seed = buffer
-        .split_once(": ")
-        .ok_or(InputFileError::InvalidInput("Missing seed.".to_string()))?
-        .1
-        .trim()
-        .to_string();
+        Ok(buffer
+            .split_once(": ")
+            .ok_or_else(|| InputFileError::InvalidInput(format!("Missing {}.", field_name)))?
+            .1
+            .trim()
+            .to_string())
+    };
 
-    buffer.clear();
-    if reader.read_line(&mut buffer)? == 0 {
-        return Err(InputFileError::InvalidInput(
-            "Missing position start line.".to_string(),
-        ));
-    }
-
-    let start = buffer
-        .split_once(": ")
-        .ok_or(InputFileError::InvalidInput(
-            "Missing start position.".to_string(),
-        ))?
-        .1
-        .trim()
-        .parse()?;
-
-    buffer.clear();
-    if reader.read_line(&mut buffer)? == 0 {
-        return Err(InputFileError::InvalidInput(
-            "Missing length line.".to_string(),
-        ));
-    }
-
-    let length = buffer
-        .split_once(": ")
-        .ok_or(InputFileError::InvalidInput("Missing length.".to_string()))?
-        .1
-        .trim()
-        .parse()?;
-    buffer.clear();
+    let seed = read_field("seed")?;
+    let start = read_field("start")?.parse()?;
+    let length = read_field("length")?.parse()?;
 
     Ok(Input {
         seed,
