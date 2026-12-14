@@ -19,10 +19,9 @@ fn parse_input<R: BufRead>(reader: &mut R) -> InputFileResult<Input> {
     }
 
     let seed = buffer
-        .split(": ")
-        .skip(1)
-        .next()
+        .split_once(": ")
         .ok_or("Missing seed.")?
+        .1
         .trim()
         .to_string();
 
@@ -32,12 +31,11 @@ fn parse_input<R: BufRead>(reader: &mut R) -> InputFileResult<Input> {
     }
 
     let start = buffer
-        .split(": ")
-        .skip(1)
-        .next()
+        .split_once(": ")
         .ok_or("Missing start position.")?
+        .1
         .trim()
-        .parse::<usize>()?;
+        .parse()?;
 
     buffer.clear();
     if reader.read_line(&mut buffer)? == 0 {
@@ -45,12 +43,11 @@ fn parse_input<R: BufRead>(reader: &mut R) -> InputFileResult<Input> {
     }
 
     let length = buffer
-        .split(": ")
-        .skip(1)
-        .next()
+        .split_once(": ")
         .ok_or("Missing length.")?
+        .1
         .trim()
-        .parse::<usize>()?;
+        .parse()?;
     buffer.clear();
 
     Ok(Input {
