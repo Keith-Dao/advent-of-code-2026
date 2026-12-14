@@ -1,6 +1,6 @@
 //! The day 8 solver.
 
-use super::{InputFileResult, Result};
+use super::{InputFileError, InputFileResult, Result};
 use std::io::{BufRead, Seek, SeekFrom};
 
 /// The input values.
@@ -15,36 +15,44 @@ fn parse_input<R: BufRead>(reader: &mut R) -> InputFileResult<Input> {
     let mut buffer = String::with_capacity(25);
 
     if reader.read_line(&mut buffer)? == 0 {
-        Err("Missing seed line.")?
+        return Err(InputFileError::InvalidInput(
+            "Missing seed line.".to_string(),
+        ));
     }
 
     let seed = buffer
         .split_once(": ")
-        .ok_or("Missing seed.")?
+        .ok_or(InputFileError::InvalidInput("Missing seed.".to_string()))?
         .1
         .trim()
         .to_string();
 
     buffer.clear();
     if reader.read_line(&mut buffer)? == 0 {
-        Err("Missing position start line.")?
+        return Err(InputFileError::InvalidInput(
+            "Missing position start line.".to_string(),
+        ));
     }
 
     let start = buffer
         .split_once(": ")
-        .ok_or("Missing start position.")?
+        .ok_or(InputFileError::InvalidInput(
+            "Missing start position.".to_string(),
+        ))?
         .1
         .trim()
         .parse()?;
 
     buffer.clear();
     if reader.read_line(&mut buffer)? == 0 {
-        Err("Missing length line.")?
+        return Err(InputFileError::InvalidInput(
+            "Missing length line.".to_string(),
+        ));
     }
 
     let length = buffer
         .split_once(": ")
-        .ok_or("Missing length.")?
+        .ok_or(InputFileError::InvalidInput("Missing length.".to_string()))?
         .1
         .trim()
         .parse()?;
