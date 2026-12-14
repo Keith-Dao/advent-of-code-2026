@@ -67,50 +67,48 @@ fn parse_input<R: BufRead>(reader: &mut R) -> InputFileResult<Input> {
 
 /// Solver with an optional start offset.
 fn solve<R: BufRead>(reader: &mut R, start_offset: usize) -> Result<String> {
-    {
-        let Input {
-            seed,
-            start,
-            length,
-        } = parse_input(reader)?;
-        let start = start + start_offset;
-        let n = seed.len();
+    let Input {
+        seed,
+        start,
+        length,
+    } = parse_input(reader)?;
+    let start = start + start_offset;
+    let n = seed.len();
 
-        let mut result = vec![0u8; length];
-        for offset in 0..length {
-            let mut current_index = start + offset;
-            while current_index > n {
-                // The total length of the string after x steps is:
-                // n + x * (x + 1) / 2
-                //
-                // Since the sequence is reversed, the last character inserted in step S is the same
-                // character at index S i.e. c_(total length of string after S steps) = c_(S). This
-                // also means the (S - j)th character inserted in step S is the (S + j)th character
-                // in the full string.
-                //
-                // The step number an index is inserted in is given by:
-                // S = ceil((-1 + sqrt(1 + 8 * (i - n))) / 2)
-                //
-                // To avoid using floats, use the property that:
-                // ceil(sqrt(x)) = floor(sqrt(x - 1)) + 1 => isqrt(x - 1) + 1
-                //
-                // Applying the above,
-                // S = ceil((-1 + isqrt(8 * (i - n)) + 1) / 2)
-                //   = ceil(isqrt(8 * (i - n)) / 2)
-                //   = (isqrt(8 * (i - n)) + 1) / 2 # Using integer division here.
-                let step_number = ((8 * (current_index - n)).isqrt() + 1) / 2;
-                let length_after_step = n + step_number * (step_number + 1) / 2;
-                let step_sequence_offset = length_after_step - current_index;
+    let mut result = vec![0u8; length];
+    for offset in 0..length {
+        let mut current_index = start + offset;
+        while current_index > n {
+            // The total length of the string after x steps is:
+            // n + x * (x + 1) / 2
+            //
+            // Since the sequence is reversed, the last character inserted in step S is the same
+            // character at index S i.e. c_(total length of string after S steps) = c_(S). This
+            // also means the (S - j)th character inserted in step S is the (S + j)th character
+            // in the full string.
+            //
+            // The step number an index is inserted in is given by:
+            // S = ceil((-1 + sqrt(1 + 8 * (i - n))) / 2)
+            //
+            // To avoid using floats, use the property that:
+            // ceil(sqrt(x)) = floor(sqrt(x - 1)) + 1 => isqrt(x - 1) + 1
+            //
+            // Applying the above,
+            // S = ceil((-1 + isqrt(8 * (i - n)) + 1) / 2)
+            //   = ceil(isqrt(8 * (i - n)) / 2)
+            //   = (isqrt(8 * (i - n)) + 1) / 2 # Using integer division here.
+            let step_number = ((8 * (current_index - n)).isqrt() + 1) / 2;
+            let length_after_step = n + step_number * (step_number + 1) / 2;
+            let step_sequence_offset = length_after_step - current_index;
 
-                current_index = step_number + step_sequence_offset;
-            }
-
-            result[offset] = seed.as_bytes()[current_index - 1];
+            current_index = step_number + step_sequence_offset;
         }
 
-        Ok(String::from_utf8(result)
-            .expect("Result is built from input seed, which should be valid ASCII characters."))
+        result[offset] = seed.as_bytes()[current_index - 1];
     }
+
+    Ok(String::from_utf8(result)
+        .expect("Result is built from input seed, which should be valid ASCII characters."))
 }
 
 /// Day 8 solver.
@@ -141,7 +139,7 @@ where
     }
 
     fn part_2(&mut self) -> Result<String> {
-        let start_offset: usize = 10_000_0000_000_000;
+        let start_offset: usize = 100_000_000_000_000;
         solve(&mut self.reader, start_offset)
     }
 }
