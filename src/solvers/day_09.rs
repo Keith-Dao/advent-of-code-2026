@@ -251,6 +251,14 @@ impl Tile {
     }
 }
 
+fn flat_to_2d(i: usize, row_length: usize) -> (isize, isize) {
+    ((i / row_length) as isize, (i % row_length) as isize)
+}
+
+fn to_flat((i, j): (isize, isize), row_length: usize) -> usize {
+    i as usize * row_length + j as usize
+}
+
 fn is_blocked_above(c: u8) -> bool {
     match c {
         b'|' | b'F' | b'7' | b'.' => false,
@@ -400,6 +408,7 @@ where
 
     fn part_2(&mut self) -> Result<String> {
         let mut graph = Vec::new();
+        let mut n = 0;
 
         for line in self.reader.by_ref().lines() {
             let line = line.map_err(InputFileError::from)?;
@@ -407,108 +416,102 @@ where
                 continue;
             }
 
-            graph.push(
+            n = line.len();
+            graph.extend(
                 line.bytes()
                     .map(|c| Tile::try_from(c))
                     .collect::<InputFileResult<Vec<Tile>>>()?
                     .into_iter()
-                    .map(|tile| tile.get_directions())
-                    .collect::<Vec<_>>(),
+                    .map(|tile| tile.get_directions()),
             )
         }
 
-        let m = graph.len();
-        let n = graph[0].len();
+        let m = graph.len() / n;
+        let n = n;
 
         let mut changed = true;
         while changed {
             changed = false;
 
-            for i in 0..m {
-                for j in 0..n {
-                    if graph[i][j].get_direction_count() == 2
-                        || graph[i][j].get_direction_count() == 0
-                    {
-                        continue;
-                    }
+            for i in 0..graph.len() {
+                if graph[i].get_direction_count() == 2 || graph[i].get_direction_count() == 0 {
+                    continue;
+                }
 
-                    graph[i][j] = graph[i][j]
-                        .get_directions()
-                        .into_iter()
-                        .filter(|direction| {
-                            let (n_i, n_j) = direction
-                                .apply_to_coordinate((i as isize, j as isize))
-                                .expect("get_directions results are all single directions.");
+                graph[i] = graph[i]
+                    .get_directions()
+                    .into_iter()
+                    .filter(|direction| {
+                        let (n_i, n_j) = direction
+                            .apply_to_coordinate(flat_to_2d(i, n))
+                            .expect("get_directions results are all single directions.");
 
-                            0 <= n_i
-                                && n_i < m as isize
-                                && 0 <= n_j
-                                && n_j < n as isize
-                                && graph[n_i as usize][n_j as usize].contains(
+                        0 <= n_i
+                            && n_i < m as isize
+                            && 0 <= n_j
+                            && n_j < n as isize
+                            && graph[to_flat((n_i, n_j), n)].contains(
+                                direction
+                                    .get_opposite_direction()
+                                    .expect("get_direction results are all single directions."),
+                            )
+                    })
+                    .fold(DirectionsMask::NONE, |result, direction| result | direction);
+
+                let done_adjacent = graph[i]
+                    .get_directions()
+                    .into_iter()
+                    .filter(|direction| {
+                        let (n_i, n_j) = direction
+                            .apply_to_coordinate(flat_to_2d(i, n))
+                            .expect("get_directions results are all single directions.");
+                        graph[to_flat((n_i, n_j), n)].get_direction_count() == 2
+                    })
+                    .fold(DirectionsMask::NONE, |result, direction| result | direction);
+
+                if done_adjacent.get_direction_count() == 2 {
+                    graph[i] = done_adjacent;
+                } else if done_adjacent.get_direction_count() == 1 {
+                    let mut node_1 = flat_to_2d(i, n);
+                    let mut node_2 = done_adjacent.apply_to_coordinate(node_1)?;
+                    while graph[to_flat(node_2, n)].get_direction_count() == 2 {
+                        (node_1, node_2) = (
+                            node_2,
+                            graph[to_flat(node_2, n)]
+                                .get_directions()
+                                .into_iter()
+                                .map(|direction| {
                                     direction
-                                        .get_opposite_direction()
-                                        .expect("get_direction results are all single directions."),
-                                )
-                        })
-                        .fold(DirectionsMask::NONE, |result, direction| result | direction);
-
-                    let done_adjacent = graph[i][j]
-                        .get_directions()
-                        .into_iter()
-                        .filter(|direction| {
-                            let (n_i, n_j) = direction
-                                .apply_to_coordinate((i as isize, j as isize))
-                                .expect("get_directions results are all single directions.");
-                            graph[n_i as usize][n_j as usize].get_direction_count() == 2
-                        })
-                        .fold(DirectionsMask::NONE, |result, direction| result | direction);
-
-                    if done_adjacent.get_direction_count() == 2 {
-                        graph[i][j] = done_adjacent;
-                    } else if done_adjacent.get_direction_count() == 1 {
-                        let mut node_1 = (i as isize, j as isize);
-                        let mut node_2 = done_adjacent.apply_to_coordinate(node_1)?;
-                        while graph[node_2.0 as usize][node_2.1 as usize].get_direction_count() == 2
-                        {
-                            (node_1, node_2) = (
-                                node_2,
-                                graph[node_2.0 as usize][node_2.1 as usize]
-                                    .get_directions()
-                                    .into_iter()
-                                    .map(|direction| {
-                                        direction.apply_to_coordinate(node_2).expect(
-                                            "get_directions results are all single directions.",
-                                        )
-                                    })
-                                    .find(|&position| position != node_1)
-                                    .unwrap(),
-                            );
-                        }
-
-                        let coordinate_change = (node_2.0 - i as isize, node_2.1 - j as isize);
-                        if let Ok(direction_mask) =
-                            DirectionsMask::from_coordinate_change(coordinate_change)
-                        {
-                            graph[i][j] = graph[i][j].remove(direction_mask);
-                            graph[node_2.0 as usize][node_2.1 as usize] = graph[node_2.0 as usize]
-                                [node_2.1 as usize]
-                                .remove(direction_mask.get_opposite_direction()?);
-                        }
-
-                        changed = true;
+                                        .apply_to_coordinate(node_2)
+                                        .expect("get_directions results are all single directions.")
+                                })
+                                .find(|&position| position != node_1)
+                                .unwrap(),
+                        );
                     }
+
+                    let node_0 = flat_to_2d(i, n);
+                    let coordinate_change = (node_2.0 - node_0.0, node_2.1 - node_0.1);
+                    if let Ok(direction_mask) =
+                        DirectionsMask::from_coordinate_change(coordinate_change)
+                    {
+                        graph[i] = graph[i].remove(direction_mask);
+                        graph[to_flat(node_2, n)] = graph[to_flat(node_2, n)]
+                            .remove(direction_mask.get_opposite_direction()?);
+                    }
+
+                    changed = true;
                 }
             }
         }
 
         let mut result = 0;
-        for (i, row) in graph.into_iter().enumerate() {
-            for (j, adjacent) in row.into_iter().enumerate() {
-                let position_factor = 1 + i + j * 1000;
-                let tile = Tile::try_from(adjacent)?;
+        for (k, adjacent) in graph.into_iter().enumerate() {
+            let (i, j) = flat_to_2d(k, n);
+            let position_factor = 1 + i + j * 1000;
+            let tile = Tile::try_from(adjacent)?;
 
-                result += position_factor as usize * tile.get_base_print_cost();
-            }
+            result += position_factor as usize * tile.get_base_print_cost();
         }
 
         Ok(result.to_string())
