@@ -494,23 +494,18 @@ where
 
                 let parent = uf.find(i);
 
-                let adjacent_points = graph[i]
-                    .get_directions()
-                    .map(|direction| {
-                        (
-                            direction,
-                            to_flat(
-                                direction
-                                    .apply_to_coordinate(flat_to_2d(i, n))
-                                    .expect("get_directions only returns single directions."),
-                                n,
-                            ),
-                        )
-                    })
-                    .filter(|&(_, j)| graph[j].get_direction_count() != 2 && parent == uf.find(j))
-                    .collect::<Vec<_>>();
+                for direction in graph[i].clone().get_directions() {
+                    let j = to_flat(
+                        direction
+                            .apply_to_coordinate(flat_to_2d(i, n))
+                            .expect("get_directions only returns single directions."),
+                        n,
+                    );
 
-                for (direction, j) in adjacent_points {
+                    if graph[j].get_direction_count() == 2 || parent != uf.find(j) {
+                        continue;
+                    }
+
                     graph[i].remove(direction);
                     graph[j].remove(direction.get_opposite_direction()?);
 
