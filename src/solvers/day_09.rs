@@ -1,6 +1,7 @@
 //! The day 9 solver.
 
 use super::{InputFileError, InputFileResult, Result};
+use std::collections::VecDeque;
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::BitOr;
 
@@ -70,11 +71,10 @@ impl DirectionsMask {
     }
 
     /// Gets the individual directions.
-    fn get_directions(&self) -> Vec<Self> {
+    fn get_directions(&self) -> impl Iterator<Item = Self> {
         [Self::UP, Self::DOWN, Self::LEFT, Self::RIGHT]
             .into_iter()
             .filter(|mask| self.contains(*mask))
-            .collect()
     }
 
     /// Creates a direction mask from coordinate changes.
@@ -267,6 +267,50 @@ impl Tile {
     }
 }
 
+struct UnionFind {
+    parents: Vec<usize>,
+    sizes: Vec<usize>,
+    n_components: usize,
+}
+
+impl UnionFind {
+    fn new(n: usize) -> Self {
+        Self {
+            parents: (0..n).collect(),
+            sizes: vec![1; n],
+            n_components: n,
+        }
+    }
+
+    fn find(&mut self, mut x: usize) -> usize {
+        while x != self.parents[x] {
+            self.parents[x] = self.parents[self.parents[x]];
+            x = self.parents[x];
+        }
+
+        x
+    }
+
+    fn union(&mut self, x: usize, y: usize) -> bool {
+        let mut x = self.find(x);
+        let mut y = self.find(y);
+
+        if x == y {
+            return false;
+        }
+
+        if self.sizes[x] < self.sizes[y] {
+            (x, y) = (y, x);
+        }
+
+        self.parents[y] = x;
+        self.sizes[x] += self.sizes[y];
+        self.n_components -= 1;
+
+        true
+    }
+}
+
 fn flat_to_2d(i: usize, row_length: usize) -> (isize, isize) {
     ((i / row_length) as isize, (i % row_length) as isize)
 }
@@ -275,43 +319,85 @@ fn to_flat((i, j): (isize, isize), row_length: usize) -> usize {
     i as usize * row_length + j as usize
 }
 
-fn is_blocked_above(c: u8) -> bool {
-    match c {
-        b'|' | b'F' | b'7' | b'.' => false,
-        _ => true,
-    }
-}
+fn apply_known(
+    graph: &mut Vec<DirectionsMask>,
+    n: usize,
+    uf: &mut UnionFind,
+    queue: &mut VecDeque<usize>,
+    i: usize,
+) {
+    let m = graph.len() / n;
 
-fn is_blocked_below(c: u8) -> bool {
-    match c {
-        b'|' | b'L' | b'J' | b'.' => false,
-        _ => true,
-    }
-}
+    for direction in graph[i].clone().get_directions() {
+        let (n_i, n_j) = direction
+            .apply_to_coordinate(flat_to_2d(i, n))
+            .expect("get_directions only returns single directions.");
 
-fn is_blocked_left(c: u8) -> bool {
-    match c {
-        b'-' | b'F' | b'L' | b'.' => false,
-        _ => true,
-    }
-}
+        if 0 <= n_i
+            && n_i < m as isize
+            && 0 <= n_j
+            && n_j < n as isize
+            && graph[to_flat((n_i, n_j), n)].contains(
+                direction
+                    .get_opposite_direction()
+                    .expect("get_directions only returns single directions."),
+            )
+        {
+            continue;
+        }
 
-fn is_blocked_right(c: u8) -> bool {
-    match c {
-        b'-' | b'7' | b'J' | b'.' => false,
-        _ => true,
+        graph[i].remove(direction);
     }
-}
 
-fn get_base_print(c: u8) -> usize {
-    match c {
-        b'|' => 2,
-        b'-' => 3,
-        b'F' => 5,
-        b'7' => 7,
-        b'L' => 11,
-        b'J' => 13,
-        _ => panic!("Invalid c"),
+    let mut known = Vec::with_capacity(2);
+    let mut undecided = Vec::with_capacity(4);
+    for direction in graph[i].get_directions() {
+        let j = to_flat(
+            direction
+                .apply_to_coordinate(flat_to_2d(i, n))
+                .expect("get_directions only returns single directions."),
+            n,
+        );
+
+        if graph[j].get_direction_count() == 2 {
+            known.push(direction);
+        } else {
+            undecided.push(direction);
+        }
+    }
+
+    if known.len() + undecided.len() == 2 {
+        known.extend_from_slice(&undecided);
+        undecided.clear();
+    }
+
+    if known.len() == 2 {
+        for direction in known {
+            let j = to_flat(
+                direction
+                    .apply_to_coordinate(flat_to_2d(i, n))
+                    .expect("get_directions only returns single directions."),
+                n,
+            );
+
+            if !uf.union(i, j) {
+                continue;
+            }
+
+            queue.push_back(j);
+        }
+
+        for direction in undecided {
+            let j = to_flat(
+                direction
+                    .apply_to_coordinate(flat_to_2d(i, n))
+                    .expect("get_directions only returns single directions."),
+                n,
+            );
+
+            graph[i].remove(direction);
+            queue.push_back(j);
+        }
     }
 }
 
@@ -339,83 +425,41 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        let mut lines = Vec::with_capacity(200);
+        let mut graph = Vec::new();
+        let mut n = 0;
+
         for line in self.reader.by_ref().lines() {
             let line = line.map_err(InputFileError::from)?;
             if line.is_empty() {
                 continue;
             }
-            if lines.is_empty() {
-                lines.push(vec![b'#'; line.len() + 2]);
-            }
 
-            let mut line = line.bytes().collect::<Vec<_>>();
-            line.insert(0, b'#');
-            line.push(b'#');
-            lines.push(line);
+            n = line.len();
+            graph.extend(
+                line.bytes()
+                    .map(|c| Tile::try_from(c))
+                    .collect::<InputFileResult<Vec<Tile>>>()?
+                    .into_iter()
+                    .map(|tile| tile.get_directions()),
+            )
         }
-        lines.push(lines[0].clone());
 
-        let mut has_changes = true;
-        while has_changes {
-            has_changes = false;
+        let m = graph.len() / n;
+        let n = n;
 
-            for i in 1..lines.len() - 1 {
-                for j in 1..lines[i].len() - 1 {
-                    if lines[i][j] != b'.' {
-                        continue;
-                    }
+        let mut uf = UnionFind::new(m * n);
+        let mut queue = (0..graph.len()).collect::<VecDeque<_>>();
 
-                    let above_blocked = is_blocked_above(lines[i - 1][j]);
-                    let below_blocked = is_blocked_below(lines[i + 1][j]);
-                    let left_blocked = is_blocked_left(lines[i][j - 1]);
-                    let right_blocked = is_blocked_right(lines[i][j + 1]);
-
-                    let trace_above = !above_blocked && lines[i - 1][j] != b'.';
-                    let trace_below = !below_blocked && lines[i + 1][j] != b'.';
-                    let trace_left = !left_blocked && lines[i][j - 1] != b'.';
-                    let trace_right = !right_blocked && lines[i][j + 1] != b'.';
-
-                    let new_c = match (trace_above, trace_below, trace_left, trace_right) {
-                        (true, true, false, false) => b'|',
-                        (true, false, true, false) => b'J',
-                        (true, false, false, true) => b'L',
-                        (false, true, true, false) => b'7',
-                        (false, true, false, true) => b'F',
-                        (false, false, true, true) => b'-',
-                        _ => b'.',
-                    };
-                    if new_c != b'.' {
-                        lines[i][j] = new_c;
-                        has_changes = true;
-                        continue;
-                    }
-
-                    let new_c = match (above_blocked, below_blocked, left_blocked, right_blocked) {
-                        (true, true, false, false) => b'-',
-                        (true, false, true, false) => b'F',
-                        (true, false, false, true) => b'7',
-                        (false, true, true, false) => b'L',
-                        (false, true, false, true) => b'J',
-                        (false, false, true, true) => b'|',
-                        _ => continue,
-                    };
-
-                    lines[i][j] = new_c;
-                    has_changes = true;
-                }
-            }
+        while let Some(i) = queue.pop_front() {
+            apply_known(&mut graph, n, &mut uf, &mut queue, i);
         }
 
         let mut result = 0;
-        for (i, row) in lines.into_iter().enumerate() {
-            for (j, c) in row.into_iter().enumerate() {
-                if c == b'#' || c == b'.' {
-                    continue;
-                }
-
-                let position_factor = i + (j - 1) * 1000;
-                result += position_factor * get_base_print(c);
+        for (k, adjacent) in graph.into_iter().enumerate() {
+            let (i, j) = flat_to_2d(k, n);
+            let position_factor = 1 + i + j * 1000;
+            if let Ok(tile) = Tile::try_from(adjacent) {
+                result += position_factor as usize * tile.get_base_print_cost();
             }
         }
 
