@@ -305,6 +305,23 @@ fn to_flat((i, j): (isize, isize), row_length: usize) -> usize {
     i as usize * row_length + j as usize
 }
 
+fn prune_out_of_bounds(graph: &mut Vec<DirectionsMask>, n: usize) {
+    let m = graph.len() / n;
+    for (i, directions) in graph.iter_mut().enumerate() {
+        for direction in directions.clone().get_directions() {
+            let (n_i, n_j) = direction
+                .apply_to_coordinate(flat_to_2d(i, n))
+                .expect("get_directions only returns single directions.");
+
+            if 0 <= n_i && n_i < m as isize && 0 <= n_j && n_j < n as isize {
+                continue;
+            }
+
+            directions.remove(direction);
+        }
+    }
+}
+
 fn apply_known(
     graph: &mut Vec<DirectionsMask>,
     n: usize,
@@ -312,35 +329,30 @@ fn apply_known(
     queue: &mut VecDeque<usize>,
     i: usize,
 ) {
-    let m = graph.len() / n;
-
     let mut known = Vec::with_capacity(2);
     let mut undecided = Vec::with_capacity(4);
     for direction in graph[i].clone().get_directions() {
-        let (n_i, n_j) = direction
-            .apply_to_coordinate(flat_to_2d(i, n))
-            .expect("get_directions only returns single directions.");
+        let j = to_flat(
+            direction
+                .apply_to_coordinate(flat_to_2d(i, n))
+                .expect("get_directions only returns single directions."),
+            n,
+        );
 
-        if 0 <= n_i
-            && n_i < m as isize
-            && 0 <= n_j
-            && n_j < n as isize
-            && graph[to_flat((n_i, n_j), n)].contains(
-                direction
-                    .get_opposite_direction()
-                    .expect("get_directions only returns single directions."),
-            )
-        {
-            if graph[to_flat((n_i, n_j), n)].get_direction_count() == 2 {
-                known.push(direction);
-            } else {
-                undecided.push(direction);
-            }
-
+        if !graph[j].contains(
+            direction
+                .get_opposite_direction()
+                .expect("get_directions only returns single directions."),
+        ) {
+            graph[i].remove(direction);
             continue;
         }
 
-        graph[i].remove(direction);
+        if graph[j].get_direction_count() == 2 {
+            known.push(direction);
+        } else {
+            undecided.push(direction);
+        }
     }
 
     if known.len() + undecided.len() == 2 {
@@ -427,6 +439,7 @@ where
         let mut uf = UnionFind::new(m * n);
         let mut queue = (0..graph.len()).collect::<VecDeque<_>>();
 
+        prune_out_of_bounds(&mut graph, n);
         while let Some(i) = queue.pop_front() {
             apply_known(&mut graph, n, &mut uf, &mut queue, i);
         }
@@ -473,6 +486,7 @@ where
         let mut uf = UnionFind::new(m * n);
         let mut queue = (0..graph.len()).collect::<VecDeque<_>>();
 
+        prune_out_of_bounds(&mut graph, n);
         while uf.n_components != target_components + 1 {
             while let Some(i) = queue.pop_front() {
                 apply_known(&mut graph, n, &mut uf, &mut queue, i);
