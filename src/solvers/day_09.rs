@@ -314,6 +314,8 @@ fn apply_known(
 ) {
     let m = graph.len() / n;
 
+    let mut known = Vec::with_capacity(2);
+    let mut undecided = Vec::with_capacity(4);
     for direction in graph[i].clone().get_directions() {
         let (n_i, n_j) = direction
             .apply_to_coordinate(flat_to_2d(i, n))
@@ -329,27 +331,16 @@ fn apply_known(
                     .expect("get_directions only returns single directions."),
             )
         {
+            if graph[to_flat((n_i, n_j), n)].get_direction_count() == 2 {
+                known.push(direction);
+            } else {
+                undecided.push(direction);
+            }
+
             continue;
         }
 
         graph[i].remove(direction);
-    }
-
-    let mut known = Vec::with_capacity(2);
-    let mut undecided = Vec::with_capacity(4);
-    for direction in graph[i].get_directions() {
-        let j = to_flat(
-            direction
-                .apply_to_coordinate(flat_to_2d(i, n))
-                .expect("get_directions only returns single directions."),
-            n,
-        );
-
-        if graph[j].get_direction_count() == 2 {
-            known.push(direction);
-        } else {
-            undecided.push(direction);
-        }
     }
 
     if known.len() + undecided.len() == 2 {
