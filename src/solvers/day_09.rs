@@ -361,10 +361,13 @@ fn apply_known(
     n: usize,
     uf: &mut UnionFind,
     queue: &mut UniqueQueue,
+    known: &mut Vec<DirectionsMask>,
+    undecided: &mut Vec<DirectionsMask>,
     i: usize,
 ) {
-    let mut known = Vec::with_capacity(2);
-    let mut undecided = Vec::with_capacity(4);
+    known.clear();
+    undecided.clear();
+
     for direction in graph[i].clone().get_directions() {
         let j = to_flat(
             direction
@@ -418,7 +421,7 @@ fn apply_known(
                 n,
             );
 
-            graph[i].remove(direction);
+            graph[i].remove(*direction);
             queue.push_back(j);
         }
     }
@@ -471,10 +474,20 @@ where
 
         let mut uf = UnionFind::new(graph.len());
         let mut queue = UniqueQueue::new(graph.len());
+        let mut known = Vec::with_capacity(2);
+        let mut undecided = Vec::with_capacity(4);
 
         prune_out_of_bounds(&mut graph, n);
         while let Some(i) = queue.pop_front() {
-            apply_known(&mut graph, n, &mut uf, &mut queue, i);
+            apply_known(
+                &mut graph,
+                n,
+                &mut uf,
+                &mut queue,
+                &mut known,
+                &mut undecided,
+                i,
+            );
         }
 
         let mut result = 0;
@@ -517,11 +530,21 @@ where
 
         let mut uf = UnionFind::new(graph.len());
         let mut queue = UniqueQueue::new(graph.len());
+        let mut known = Vec::with_capacity(2);
+        let mut undecided = Vec::with_capacity(4);
 
         prune_out_of_bounds(&mut graph, n);
         while uf.n_components != target_components + 1 {
             while let Some(i) = queue.pop_front() {
-                apply_known(&mut graph, n, &mut uf, &mut queue, i);
+                apply_known(
+                    &mut graph,
+                    n,
+                    &mut uf,
+                    &mut queue,
+                    &mut known,
+                    &mut undecided,
+                    i,
+                );
             }
 
             for i in 0..graph.len() {
