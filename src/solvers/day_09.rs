@@ -305,6 +305,40 @@ fn to_flat((i, j): (isize, isize), row_length: usize) -> usize {
     i as usize * row_length + j as usize
 }
 
+struct UniqueQueue {
+    data: VecDeque<usize>,
+    in_queue: Vec<bool>,
+}
+
+impl UniqueQueue {
+    fn new(n: usize) -> Self {
+        Self {
+            data: (0..n).collect(),
+            in_queue: vec![true; n],
+        }
+    }
+
+    fn pop_front(&mut self) -> Option<usize> {
+        if let Some(x) = self.data.pop_front() {
+            self.in_queue[x] = false;
+            Some(x)
+        } else {
+            None
+        }
+    }
+
+    fn push_back(&mut self, x: usize) -> bool {
+        if self.in_queue[x] {
+            return false;
+        }
+
+        self.in_queue[x] = true;
+        self.data.push_back(x);
+
+        true
+    }
+}
+
 fn prune_out_of_bounds(graph: &mut Vec<DirectionsMask>, n: usize) {
     let m = graph.len() / n;
     for (i, directions) in graph.iter_mut().enumerate() {
@@ -326,7 +360,7 @@ fn apply_known(
     graph: &mut Vec<DirectionsMask>,
     n: usize,
     uf: &mut UnionFind,
-    queue: &mut VecDeque<usize>,
+    queue: &mut UniqueQueue,
     i: usize,
 ) {
     let mut known = Vec::with_capacity(2);
@@ -433,11 +467,10 @@ where
             )
         }
 
-        let m = graph.len() / n;
         let n = n;
 
-        let mut uf = UnionFind::new(m * n);
-        let mut queue = (0..graph.len()).collect::<VecDeque<_>>();
+        let mut uf = UnionFind::new(graph.len());
+        let mut queue = UniqueQueue::new(graph.len());
 
         prune_out_of_bounds(&mut graph, n);
         while let Some(i) = queue.pop_front() {
@@ -476,15 +509,14 @@ where
             )
         }
 
-        let m = graph.len() / n;
         let n = n;
         let target_components = graph
             .iter()
             .filter(|direction| direction.get_direction_count() == 0)
             .count();
 
-        let mut uf = UnionFind::new(m * n);
-        let mut queue = (0..graph.len()).collect::<VecDeque<_>>();
+        let mut uf = UnionFind::new(graph.len());
+        let mut queue = UniqueQueue::new(graph.len());
 
         prune_out_of_bounds(&mut graph, n);
         while uf.n_components != target_components + 1 {
