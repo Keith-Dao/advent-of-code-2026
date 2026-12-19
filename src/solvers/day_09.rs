@@ -2,47 +2,80 @@
 
 use super::{InputFileError, InputFileResult, Result};
 use std::collections::HashMap;
-use std::fmt::Debug;
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::BitOr;
 
-#[derive(Clone, Copy, PartialEq)]
-struct DirectionsMask(u8);
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct DirectionsMask {
+    up: bool,
+    down: bool,
+    left: bool,
+    right: bool,
+}
 
 impl DirectionsMask {
-    const NONE: Self = Self(0);
-    const UP: Self = Self(1 << 0);
-    const DOWN: Self = Self(1 << 1);
-    const LEFT: Self = Self(1 << 2);
-    const RIGHT: Self = Self(1 << 3);
-    const ALL: Self = Self::UP
-        .union(Self::DOWN)
-        .union(Self::LEFT)
-        .union(Self::RIGHT);
-    const VERTICAL: Self = DirectionsMask::UP.union(DirectionsMask::DOWN);
-    const HORIZONTAL: Self = DirectionsMask::LEFT.union(DirectionsMask::RIGHT);
-    const BELOW_RIGHT: Self = DirectionsMask::DOWN.union(DirectionsMask::RIGHT);
-    const BELOW_LEFT: Self = DirectionsMask::DOWN.union(DirectionsMask::LEFT);
-    const ABOVE_RIGHT: Self = DirectionsMask::UP.union(DirectionsMask::RIGHT);
-    const ABOVE_LEFT: Self = DirectionsMask::UP.union(DirectionsMask::LEFT);
+    const NONE: Self = Self::default();
+    const UP: Self = Self::default().with_up();
+    const DOWN: Self = Self::default().with_down();
+    const LEFT: Self = Self::default().with_left();
+    const RIGHT: Self = Self::default().with_right();
+    const ALL: Self = Self::default()
+        .with_up()
+        .with_down()
+        .with_left()
+        .with_right();
+    const HORIZONTAL: Self = Self::default().with_left().with_right();
+    const VERTICAL: Self = Self::default().with_up().with_down();
+    const ABOVE_LEFT: Self = Self::default().with_up().with_left();
+    const ABOVE_RIGHT: Self = Self::default().with_up().with_right();
+    const BELOW_LEFT: Self = Self::default().with_down().with_left();
+    const BELOW_RIGHT: Self = Self::default().with_down().with_right();
+
+    /// Create the default empty mask.
+    const fn default() -> Self {
+        Self {
+            up: false,
+            down: false,
+            left: false,
+            right: false,
+        }
+    }
+
+    /// Add the up direction.
+    const fn with_up(mut self) -> Self {
+        self.up = true;
+        self
+    }
+
+    /// Add the down direction.
+    const fn with_down(mut self) -> Self {
+        self.down = true;
+        self
+    }
+
+    /// Add the left direction.
+    const fn with_left(mut self) -> Self {
+        self.left = true;
+        self
+    }
+
+    /// Add the right direction.
+    const fn with_right(mut self) -> Self {
+        self.right = true;
+        self
+    }
 
     /// Gets the number of directions set.
     const fn get_direction_count(&self) -> u32 {
-        self.0.count_ones()
+        self.up as u32 + self.down as u32 + self.left as u32 + self.right as u32
     }
 
     /// Gets the individual directions.
     fn get_directions(&self) -> Vec<Self> {
-        let mut result = Vec::with_capacity(4);
-
-        let mut mask = self.0;
-        while mask > 0 {
-            let lsb = mask & (!mask + 1);
-            result.push(Self(lsb));
-            mask -= lsb;
-        }
-
-        result
+        [Self::UP, Self::DOWN, Self::LEFT, Self::RIGHT]
+            .into_iter()
+            .filter(|mask| self.contains(*mask))
+            .collect()
     }
 
     /// Creates a direction mask from coordinate changes.
@@ -92,12 +125,20 @@ impl DirectionsMask {
 
     /// Checks if a direction mask contains the given directions.
     fn contains(&self, other: Self) -> bool {
-        self.0 & other.0 == other.0
+        self.up & other.up == other.up
+            && self.down & other.down == other.down
+            && self.left & other.left == other.left
+            && self.right & other.right == other.right
     }
 
     /// Removes directions from the mask.
     fn remove(&self, other: Self) -> Self {
-        Self(self.0 ^ (self.0 & other.0))
+        Self {
+            up: self.up ^ (self.up & other.up),
+            down: self.down ^ (self.down & other.down),
+            left: self.left ^ (self.left & other.left),
+            right: self.right ^ (self.right & other.right),
+        }
     }
 
     /// Applies a single direction to a coordinate to get the new coordinate.
@@ -111,13 +152,12 @@ impl DirectionsMask {
 
     /// Unions the direction mask.
     const fn union(self, rhs: Self) -> Self {
-        Self(self.0 | rhs.0)
-    }
-}
-
-impl Debug for DirectionsMask {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:4b}", self.0)
+        Self {
+            up: self.up | rhs.up,
+            down: self.down | rhs.down,
+            left: self.left | rhs.left,
+            right: self.right | rhs.right,
+        }
     }
 }
 
@@ -176,8 +216,8 @@ impl TryFrom<DirectionsMask> for Tile {
             DirectionsMask::ABOVE_LEFT => Ok(Self::AboveLeft),
             DirectionsMask::NONE => Ok(Self::Obstruction),
             _ => Err(InputFileError::InvalidInput(format!(
-                "Invalid direction mask: {:04b}",
-                value.0,
+                "Invalid direction mask: {:?}",
+                value,
             ))),
         }
     }
