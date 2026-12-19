@@ -130,14 +130,30 @@ impl DirectionsMask {
             && self.right & other.right == other.right
     }
 
-    /// Removes directions from the mask.
-    fn remove(&self, other: Self) -> Self {
-        Self {
-            up: self.up ^ (self.up & other.up),
-            down: self.down ^ (self.down & other.down),
-            left: self.left ^ (self.left & other.left),
-            right: self.right ^ (self.right & other.right),
+    /// Removes directions from the mask. Returns true if at least one direction is removed.
+    fn remove(&mut self, other: Self) -> bool {
+        let mut result = false;
+        if self.up & other.up {
+            self.up = false;
+            result = true;
         }
+
+        if self.down & other.down {
+            self.down = false;
+            result = true;
+        }
+
+        if self.left & other.left {
+            self.left = false;
+            result = true;
+        }
+
+        if self.right & other.right {
+            self.right = false;
+            result = true;
+        }
+
+        result
     }
 
     /// Applies a single direction to a coordinate to get the new coordinate.
@@ -495,9 +511,8 @@ where
                     if let Ok(direction_mask) =
                         DirectionsMask::from_coordinate_change(coordinate_change)
                     {
-                        graph[i] = graph[i].remove(direction_mask);
-                        graph[to_flat(node_2, n)] = graph[to_flat(node_2, n)]
-                            .remove(direction_mask.get_opposite_direction()?);
+                        graph[i].remove(direction_mask);
+                        graph[to_flat(node_2, n)].remove(direction_mask.get_opposite_direction()?);
                     }
 
                     changed = true;
