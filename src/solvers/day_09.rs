@@ -501,6 +501,7 @@ where
 
         let mut uf = UnionFind::new(graph.len());
         let mut queue = UniqueQueue::new(graph.len());
+        let mut undecided_queue = (0..graph.len()).collect::<Vec<_>>();
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
@@ -517,11 +518,12 @@ where
                 );
             }
 
-            for i in 0..graph.len() {
-                if graph[i].get_direction_count() == 0 || graph[i].get_direction_count() == 2 {
-                    continue;
-                }
+            undecided_queue.retain(|&i| {
+                let direction_count = graph[i].get_direction_count();
+                direction_count != 0 && direction_count != 2
+            });
 
+            for &i in &undecided_queue {
                 let parent = uf.find(i);
 
                 for direction in graph[i].clone().get_directions() {
