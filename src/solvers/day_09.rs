@@ -333,47 +333,48 @@ fn apply_known(
     queue: &mut UniqueQueue,
     known: &mut Vec<Direction>,
     undecided: &mut Vec<Direction>,
-    i: usize,
 ) {
-    known.clear();
-    undecided.clear();
-
-    for direction in graph[i].clone().get_directions() {
-        let j = direction.apply_to_flat_index_unchecked(i, n);
-
-        if !graph[j].contains(direction.get_opposite_direction().into()) {
-            graph[i].remove(direction.into());
-            continue;
-        }
-
-        if graph[j].get_direction_count() == 2 {
-            known.push(direction);
-        } else {
-            undecided.push(direction);
-        }
-    }
-
-    if known.len() + undecided.len() == 2 {
-        known.extend_from_slice(&undecided);
+    while let Some(i) = queue.pop_front() {
+        known.clear();
         undecided.clear();
-    }
 
-    if known.len() == 2 {
-        for direction in known {
+        for direction in graph[i].clone().get_directions() {
             let j = direction.apply_to_flat_index_unchecked(i, n);
 
-            if !uf.union(i, j) {
+            if !graph[j].contains(direction.get_opposite_direction().into()) {
+                graph[i].remove(direction.into());
                 continue;
             }
 
-            queue.push_back(j);
+            if graph[j].get_direction_count() == 2 {
+                known.push(direction);
+            } else {
+                undecided.push(direction);
+            }
         }
 
-        for direction in undecided {
-            let j = direction.apply_to_flat_index_unchecked(i, n);
+        if known.len() + undecided.len() == 2 {
+            known.extend_from_slice(&undecided);
+            undecided.clear();
+        }
 
-            graph[i].remove((*direction).into());
-            queue.push_back(j);
+        if known.len() == 2 {
+            for direction in known.iter() {
+                let j = direction.apply_to_flat_index_unchecked(i, n);
+
+                if !uf.union(i, j) {
+                    continue;
+                }
+
+                queue.push_back(j);
+            }
+
+            for direction in undecided.iter() {
+                let j = direction.apply_to_flat_index_unchecked(i, n);
+
+                graph[i].remove((*direction).into());
+                queue.push_back(j);
+            }
         }
     }
 }
@@ -467,17 +468,14 @@ where
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
-        while let Some(i) = queue.pop_front() {
-            apply_known(
-                &mut graph,
-                n,
-                &mut uf,
-                &mut queue,
-                &mut known,
-                &mut undecided,
-                i,
-            );
-        }
+        apply_known(
+            &mut graph,
+            n,
+            &mut uf,
+            &mut queue,
+            &mut known,
+            &mut undecided,
+        );
 
         let mut result = 0;
         for (k, adjacent) in graph.into_iter().enumerate() {
@@ -506,17 +504,14 @@ where
         let mut undecided = Vec::with_capacity(4);
 
         while uf.n_components != target_components + 1 {
-            while let Some(i) = queue.pop_front() {
-                apply_known(
-                    &mut graph,
-                    n,
-                    &mut uf,
-                    &mut queue,
-                    &mut known,
-                    &mut undecided,
-                    i,
-                );
-            }
+            apply_known(
+                &mut graph,
+                n,
+                &mut uf,
+                &mut queue,
+                &mut known,
+                &mut undecided,
+            );
 
             undecided_queue.retain(|&i| {
                 let direction_count = graph[i].get_direction_count();
