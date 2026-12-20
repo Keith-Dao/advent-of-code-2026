@@ -124,6 +124,16 @@ impl DirectionsMask {
         ))
     }
 
+    fn apply_to_flat_index_unchecked(&self, i: usize, n: usize) -> usize {
+        match *self {
+            Self::UP => i - n,
+            Self::DOWN => i + n,
+            Self::LEFT => i - 1,
+            Self::RIGHT => i + 1,
+            _ => i,
+        }
+    }
+
     /// Unions the direction mask.
     const fn union(self, rhs: Self) -> Self {
         Self(self.0 | rhs.0)
@@ -265,10 +275,6 @@ fn flat_to_2d(i: usize, row_length: usize) -> (isize, isize) {
     ((i / row_length) as isize, (i % row_length) as isize)
 }
 
-fn to_flat((i, j): (isize, isize), row_length: usize) -> usize {
-    i as usize * row_length + j as usize
-}
-
 struct UniqueQueue {
     data: VecDeque<usize>,
     in_queue: Vec<bool>,
@@ -333,12 +339,7 @@ fn apply_known(
     undecided.clear();
 
     for direction in graph[i].clone().get_directions() {
-        let j = to_flat(
-            direction
-                .apply_to_coordinate(flat_to_2d(i, n))
-                .expect("get_directions only returns single directions."),
-            n,
-        );
+        let j = direction.apply_to_flat_index_unchecked(i, n);
 
         if !graph[j].contains(
             direction
@@ -363,12 +364,7 @@ fn apply_known(
 
     if known.len() == 2 {
         for direction in known {
-            let j = to_flat(
-                direction
-                    .apply_to_coordinate(flat_to_2d(i, n))
-                    .expect("get_directions only returns single directions."),
-                n,
-            );
+            let j = direction.apply_to_flat_index_unchecked(i, n);
 
             if !uf.union(i, j) {
                 continue;
@@ -378,12 +374,7 @@ fn apply_known(
         }
 
         for direction in undecided {
-            let j = to_flat(
-                direction
-                    .apply_to_coordinate(flat_to_2d(i, n))
-                    .expect("get_directions only returns single directions."),
-                n,
-            );
+            let j = direction.apply_to_flat_index_unchecked(i, n);
 
             graph[i].remove(*direction);
             queue.push_back(j);
@@ -519,12 +510,7 @@ where
                 let parent = uf.find(i);
 
                 for direction in graph[i].clone().get_directions() {
-                    let j = to_flat(
-                        direction
-                            .apply_to_coordinate(flat_to_2d(i, n))
-                            .expect("get_directions only returns single directions."),
-                        n,
-                    );
+                    let j = direction.apply_to_flat_index_unchecked(i, n);
 
                     if graph[j].get_direction_count() == 2 || parent != uf.find(j) {
                         continue;
