@@ -5,10 +5,64 @@ use std::collections::VecDeque;
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::BitOr;
 
+#[derive(Clone, Copy)]
+enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+impl Direction {
+    /// Get the coordinate change for a mask with one direction.
+    fn get_coordinate_change(&self) -> (isize, isize) {
+        match *self {
+            Self::Up => (-1, 0),
+            Self::Down => (1, 0),
+            Self::Left => (0, -1),
+            Self::Right => (0, 1),
+        }
+    }
+
+    /// Gets the opposite direction of a single direction.
+    fn get_opposite_direction(&self) -> Self {
+        match *self {
+            Self::Up => Self::Down,
+            Self::Down => Self::Up,
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+
+    /// Applies a single direction to a coordinate to get the new coordinate.
+    fn apply_to_coordinate(&self, coordinate: (isize, isize)) -> (isize, isize) {
+        let coordinate_change = self.get_coordinate_change();
+        (
+            coordinate.0 + coordinate_change.0,
+            coordinate.1 + coordinate_change.1,
+        )
+    }
+
+    fn apply_to_flat_index_unchecked(&self, i: usize, n: usize) -> usize {
+        match *self {
+            Self::Up => i - n,
+            Self::Down => i + n,
+            Self::Left => i - 1,
+            Self::Right => i + 1,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct DirectionsMask(u8);
 
 impl DirectionsMask {
+    const DIRECTIONS: [Direction; 4] = [
+        Direction::Up,
+        Direction::Down,
+        Direction::Left,
+        Direction::Right,
+    ];
     const UP_FLAG: u8 = 1;
     const DOWN_FLAG: u8 = 1 << 1;
     const LEFT_FLAG: u8 = 1 << 2;
@@ -66,41 +120,12 @@ impl DirectionsMask {
     }
 
     /// Gets the individual directions.
-    fn get_directions(&self) -> impl Iterator<Item = Self> {
-        (0..4)
-            .filter(|&i| self.0 & (1 << i) != 0)
-            .map(|i| Self(1 << i))
-    }
-
-    /// Get the coordinate change for a mask with one direction.
-    ///
-    /// Errors:
-    ///
-    /// A [`InputFileError::InvalidInput`] is returned if this function is called on a direction
-    /// mask that does not have exactly one direction.
-    fn get_coordinate_change(&self) -> InputFileResult<(isize, isize)> {
-        match *self {
-            Self::UP => Ok((-1, 0)),
-            Self::DOWN => Ok((1, 0)),
-            Self::LEFT => Ok((0, -1)),
-            Self::RIGHT => Ok((0, 1)),
-            _ => Err(InputFileError::InvalidInput(
-                "get_coordinate_change can only be used for a single direction. Use get_coordinate_changes instead.".to_string()
-            )),
-        }
-    }
-
-    /// Gets the opposite direction of a single direction.
-    fn get_opposite_direction(&self) -> InputFileResult<Self> {
-        match *self {
-            Self::UP => Ok(Self::DOWN),
-            Self::DOWN => Ok(Self::UP),
-            Self::LEFT => Ok(Self::RIGHT),
-            Self::RIGHT => Ok(Self::LEFT),
-            _ => Err(InputFileError::InvalidInput(
-                "get_opposite_direction can only be used for a single direction.".to_string(),
-            )),
-        }
+    fn get_directions(&self) -> impl Iterator<Item = Direction> {
+        Self::DIRECTIONS
+            .into_iter()
+            .enumerate()
+            .filter(|&(i, _)| self.0 & (1 << i) != 0)
+            .map(|(_, direction)| direction)
     }
 
     /// Checks if a direction mask contains the given directions.
@@ -115,25 +140,6 @@ impl DirectionsMask {
         result
     }
 
-    /// Applies a single direction to a coordinate to get the new coordinate.
-    fn apply_to_coordinate(&self, coordinate: (isize, isize)) -> InputFileResult<(isize, isize)> {
-        let coordinate_change = self.get_coordinate_change()?;
-        Ok((
-            coordinate.0 + coordinate_change.0,
-            coordinate.1 + coordinate_change.1,
-        ))
-    }
-
-    fn apply_to_flat_index_unchecked(&self, i: usize, n: usize) -> usize {
-        match *self {
-            Self::UP => i - n,
-            Self::DOWN => i + n,
-            Self::LEFT => i - 1,
-            Self::RIGHT => i + 1,
-            _ => i,
-        }
-    }
-
     /// Unions the direction mask.
     const fn union(self, rhs: Self) -> Self {
         Self(self.0 | rhs.0)
@@ -145,6 +151,17 @@ impl BitOr for DirectionsMask {
 
     fn bitor(self, rhs: Self) -> Self::Output {
         self.union(rhs)
+    }
+}
+
+impl From<Direction> for DirectionsMask {
+    fn from(value: Direction) -> Self {
+        match value {
+            Direction::Up => DirectionsMask::UP,
+            Direction::Down => DirectionsMask::DOWN,
+            Direction::Left => DirectionsMask::LEFT,
+            Direction::Right => DirectionsMask::RIGHT,
+        }
     }
 }
 
@@ -313,15 +330,13 @@ fn prune_out_of_bounds(graph: &mut Vec<DirectionsMask>, n: usize) {
     let m = graph.len() / n;
     for (i, directions) in graph.iter_mut().enumerate() {
         for direction in directions.clone().get_directions() {
-            let (n_i, n_j) = direction
-                .apply_to_coordinate(flat_to_2d(i, n))
-                .expect("get_directions only returns single directions.");
+            let (n_i, n_j) = direction.apply_to_coordinate(flat_to_2d(i, n));
 
             if 0 <= n_i && n_i < m as isize && 0 <= n_j && n_j < n as isize {
                 continue;
             }
 
-            directions.remove(direction);
+            directions.remove(direction.into());
         }
     }
 }
@@ -331,8 +346,8 @@ fn apply_known(
     n: usize,
     uf: &mut UnionFind,
     queue: &mut UniqueQueue,
-    known: &mut Vec<DirectionsMask>,
-    undecided: &mut Vec<DirectionsMask>,
+    known: &mut Vec<Direction>,
+    undecided: &mut Vec<Direction>,
     i: usize,
 ) {
     known.clear();
@@ -341,12 +356,8 @@ fn apply_known(
     for direction in graph[i].clone().get_directions() {
         let j = direction.apply_to_flat_index_unchecked(i, n);
 
-        if !graph[j].contains(
-            direction
-                .get_opposite_direction()
-                .expect("get_directions only returns single directions."),
-        ) {
-            graph[i].remove(direction);
+        if !graph[j].contains(direction.get_opposite_direction().into()) {
+            graph[i].remove(direction.into());
             continue;
         }
 
@@ -376,7 +387,7 @@ fn apply_known(
         for direction in undecided {
             let j = direction.apply_to_flat_index_unchecked(i, n);
 
-            graph[i].remove(*direction);
+            graph[i].remove((*direction).into());
             queue.push_back(j);
         }
     }
@@ -516,8 +527,8 @@ where
                         continue;
                     }
 
-                    graph[i].remove(direction);
-                    graph[j].remove(direction.get_opposite_direction()?);
+                    graph[i].remove(direction.into());
+                    graph[j].remove(direction.get_opposite_direction().into());
 
                     queue.push_back(i);
                     queue.push_back(j);
