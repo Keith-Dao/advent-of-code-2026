@@ -438,7 +438,7 @@ where
 
         let mut uf = UnionFind::new(graph.len());
         let mut queue = UniqueQueue::new(graph.len());
-        let mut known = Vec::with_capacity(2);
+        let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
         prune_out_of_bounds(&mut graph, n);
@@ -494,7 +494,7 @@ where
 
         let mut uf = UnionFind::new(graph.len());
         let mut queue = UniqueQueue::new(graph.len());
-        let mut known = Vec::with_capacity(2);
+        let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
         prune_out_of_bounds(&mut graph, n);
