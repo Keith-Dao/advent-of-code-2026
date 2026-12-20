@@ -326,21 +326,6 @@ impl UniqueQueue {
     }
 }
 
-fn prune_out_of_bounds(graph: &mut Vec<DirectionsMask>, n: usize) {
-    let m = graph.len() / n;
-    for (i, directions) in graph.iter_mut().enumerate() {
-        for direction in directions.clone().get_directions() {
-            let (n_i, n_j) = direction.apply_to_coordinate(flat_to_2d(i, n));
-
-            if 0 <= n_i && n_i < m as isize && 0 <= n_j && n_j < n as isize {
-                continue;
-            }
-
-            directions.remove(direction.into());
-        }
-    }
-}
-
 fn apply_known(
     graph: &mut Vec<DirectionsMask>,
     n: usize,
@@ -396,6 +381,60 @@ fn apply_known(
 /// Day 9 solver.
 pub struct Solver<R> {
     reader: R,
+    n: usize,
+    graph: Vec<DirectionsMask>,
+}
+
+impl<R> Solver<R>
+where
+    R: BufRead,
+{
+    fn parse_graph(&mut self) -> InputFileResult<()> {
+        for line in self.reader.by_ref().lines() {
+            let line = line?;
+            if line.is_empty() {
+                continue;
+            }
+
+            self.n = line.len();
+            self.graph.extend(
+                line.bytes()
+                    .map(|c| Tile::try_from(c))
+                    .collect::<InputFileResult<Vec<Tile>>>()?
+                    .into_iter()
+                    .map(|tile| tile.get_directions()),
+            )
+        }
+
+        let m = self.graph.len() / self.n;
+
+        // Prune out of bounds directions.
+        for (i, directions) in self.graph.iter_mut().enumerate() {
+            for direction in directions.clone().get_directions() {
+                let (n_i, n_j) = direction.apply_to_coordinate(flat_to_2d(i, self.n));
+
+                if 0 <= n_i && n_i < m as isize && 0 <= n_j && n_j < self.n as isize {
+                    continue;
+                }
+
+                directions.remove(direction.into());
+            }
+        }
+
+        Ok(())
+    }
+
+    fn get_or_parse_graph(&mut self) -> InputFileResult<(Vec<DirectionsMask>, usize)> {
+        if self.n == 0 {
+            self.parse_graph()?;
+        }
+
+        Ok((
+            // Graph must be cloned as each part mutates the graph.
+            self.graph.clone(),
+            self.n,
+        ))
+    }
 }
 
 impl<R> super::Solver<R> for Solver<R>
@@ -403,7 +442,11 @@ where
     R: BufRead + Seek,
 {
     fn new(reader: R) -> Self {
-        Self { reader }
+        Self {
+            reader,
+            n: 0,
+            graph: Vec::new(),
+        }
     }
 
     fn reset_reader(&mut self) -> InputFileResult<()> {
@@ -417,33 +460,13 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        let mut graph = Vec::new();
-        let mut n = 0;
-
-        for line in self.reader.by_ref().lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            n = line.len();
-            graph.extend(
-                line.bytes()
-                    .map(|c| Tile::try_from(c))
-                    .collect::<InputFileResult<Vec<Tile>>>()?
-                    .into_iter()
-                    .map(|tile| tile.get_directions()),
-            )
-        }
-
-        let n = n;
+        let (mut graph, n) = self.get_or_parse_graph()?;
 
         let mut uf = UnionFind::new(graph.len());
         let mut queue = UniqueQueue::new(graph.len());
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
-        prune_out_of_bounds(&mut graph, n);
         while let Some(i) = queue.pop_front() {
             apply_known(
                 &mut graph,
@@ -469,26 +492,8 @@ where
     }
 
     fn part_2(&mut self) -> Result<String> {
-        let mut graph = Vec::new();
-        let mut n = 0;
+        let (mut graph, n) = self.get_or_parse_graph()?;
 
-        for line in self.reader.by_ref().lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                continue;
-            }
-
-            n = line.len();
-            graph.extend(
-                line.bytes()
-                    .map(|c| Tile::try_from(c))
-                    .collect::<InputFileResult<Vec<Tile>>>()?
-                    .into_iter()
-                    .map(|tile| tile.get_directions()),
-            )
-        }
-
-        let n = n;
         let target_components = graph
             .iter()
             .filter(|direction| direction.get_direction_count() == 0)
@@ -499,7 +504,6 @@ where
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
-        prune_out_of_bounds(&mut graph, n);
         while uf.n_components != target_components + 1 {
             while let Some(i) = queue.pop_front() {
                 apply_known(
