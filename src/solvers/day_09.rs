@@ -67,9 +67,9 @@ impl DirectionsMask {
 
     /// Gets the individual directions.
     fn get_directions(&self) -> impl Iterator<Item = Self> {
-        [Self::UP, Self::DOWN, Self::LEFT, Self::RIGHT]
-            .into_iter()
-            .filter(|mask| self.contains(*mask))
+        (0..4)
+            .filter(|&i| self.0 & (1 << i) != 0)
+            .map(|i| Self(1 << i))
     }
 
     /// Get the coordinate change for a mask with one direction.
