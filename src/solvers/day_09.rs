@@ -6,14 +6,14 @@ use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::BitOr;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct DirectionsMask {
-    up: bool,
-    down: bool,
-    left: bool,
-    right: bool,
-}
+struct DirectionsMask(u8);
 
 impl DirectionsMask {
+    const UP_FLAG: u8 = 1;
+    const DOWN_FLAG: u8 = 1 << 1;
+    const LEFT_FLAG: u8 = 1 << 2;
+    const RIGHT_FLAG: u8 = 1 << 3;
+
     const NONE: Self = Self::default();
     const UP: Self = Self::default().with_up();
     const DOWN: Self = Self::default().with_down();
@@ -33,41 +33,36 @@ impl DirectionsMask {
 
     /// Create the default empty mask.
     const fn default() -> Self {
-        Self {
-            up: false,
-            down: false,
-            left: false,
-            right: false,
-        }
+        Self(0)
     }
 
     /// Add the up direction.
     const fn with_up(mut self) -> Self {
-        self.up = true;
+        self.0 |= Self::UP_FLAG;
         self
     }
 
     /// Add the down direction.
     const fn with_down(mut self) -> Self {
-        self.down = true;
+        self.0 |= Self::DOWN_FLAG;
         self
     }
 
     /// Add the left direction.
     const fn with_left(mut self) -> Self {
-        self.left = true;
+        self.0 |= Self::LEFT_FLAG;
         self
     }
 
     /// Add the right direction.
     const fn with_right(mut self) -> Self {
-        self.right = true;
+        self.0 |= Self::RIGHT_FLAG;
         self
     }
 
     /// Gets the number of directions set.
     const fn get_direction_count(&self) -> u32 {
-        self.up as u32 + self.down as u32 + self.left as u32 + self.right as u32
+        self.0.count_ones()
     }
 
     /// Gets the individual directions.
@@ -110,35 +105,13 @@ impl DirectionsMask {
 
     /// Checks if a direction mask contains the given directions.
     fn contains(&self, other: Self) -> bool {
-        self.up & other.up == other.up
-            && self.down & other.down == other.down
-            && self.left & other.left == other.left
-            && self.right & other.right == other.right
+        self.0 & other.0 == other.0
     }
 
     /// Removes directions from the mask. Returns true if at least one direction is removed.
     fn remove(&mut self, other: Self) -> bool {
-        let mut result = false;
-        if self.up & other.up {
-            self.up = false;
-            result = true;
-        }
-
-        if self.down & other.down {
-            self.down = false;
-            result = true;
-        }
-
-        if self.left & other.left {
-            self.left = false;
-            result = true;
-        }
-
-        if self.right & other.right {
-            self.right = false;
-            result = true;
-        }
-
+        let result = self.contains(other);
+        self.0 &= !other.0;
         result
     }
 
@@ -153,12 +126,7 @@ impl DirectionsMask {
 
     /// Unions the direction mask.
     const fn union(self, rhs: Self) -> Self {
-        Self {
-            up: self.up | rhs.up,
-            down: self.down | rhs.down,
-            left: self.left | rhs.left,
-            right: self.right | rhs.right,
-        }
+        Self(self.0 | rhs.0)
     }
 }
 
