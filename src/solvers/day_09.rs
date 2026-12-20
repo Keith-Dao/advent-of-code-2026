@@ -89,9 +89,9 @@ impl DirectionsMask {
             Self::DOWN => Ok((1, 0)),
             Self::LEFT => Ok((0, -1)),
             Self::RIGHT => Ok((0, 1)),
-            _ => Err(InputFileError::InvalidInput(format!(
-                "get_coordinate_change can only be used for a single direction. Use get_coordinate_changes instead."
-            ))),
+            _ => Err(InputFileError::InvalidInput(
+                "get_coordinate_change can only be used for a single direction. Use get_coordinate_changes instead.".to_string()
+            )),
         }
     }
 
@@ -102,9 +102,9 @@ impl DirectionsMask {
             Self::DOWN => Ok(Self::UP),
             Self::LEFT => Ok(Self::RIGHT),
             Self::RIGHT => Ok(Self::LEFT),
-            _ => Err(InputFileError::InvalidInput(format!(
-                "get_opposite_direction can only be used for a single direction."
-            ))),
+            _ => Err(InputFileError::InvalidInput(
+                "get_opposite_direction can only be used for a single direction.".to_string(),
+            )),
         }
     }
 
@@ -195,10 +195,7 @@ impl TryFrom<u8> for Tile {
             b'7' => Ok(Self::BelowLeft),
             b'L' => Ok(Self::AboveRight),
             b'J' => Ok(Self::AboveLeft),
-            _ => Err(InputFileError::InvalidInput(format!(
-                "Invalid byte: {}",
-                value
-            ))),
+            _ => Err(InputFileError::InvalidInput("Invalid byte.".to_string())),
         }
     }
 }
@@ -216,10 +213,9 @@ impl TryFrom<DirectionsMask> for Tile {
             DirectionsMask::ABOVE_RIGHT => Ok(Self::AboveRight),
             DirectionsMask::ABOVE_LEFT => Ok(Self::AboveLeft),
             DirectionsMask::NONE => Ok(Self::Obstruction),
-            _ => Err(InputFileError::InvalidInput(format!(
-                "Invalid direction mask: {:?}",
-                value,
-            ))),
+            _ => Err(InputFileError::InvalidInput(
+                "Invalid direction mask.".to_string(),
+            )),
         }
     }
 }
