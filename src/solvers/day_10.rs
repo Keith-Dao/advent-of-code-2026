@@ -1,10 +1,63 @@
 //! The day 10 solver.
 
 use super::{InputFileError, InputFileResult, Result};
+use hash::U128HashMap;
 use std::cmp::Reverse;
 use std::collections::hash_map::Entry;
-use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::collections::{BinaryHeap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
+
+/// Module for the custom hash.
+mod hash {
+    use std::collections::HashMap;
+    use std::hash::{BuildHasher, Hasher};
+
+    /// A simple hash for u64.
+    pub(super) struct U128Hasher {
+        state: u64,
+    }
+
+    impl Hasher for U128Hasher {
+        fn write(&mut self, _bytes: &[u8]) {
+            panic!("Invalid usage. Please use write_u128.")
+        }
+
+        fn write_u128(&mut self, i: u128) {
+            let high = (i >> 64) as u64;
+            let low = i as u64;
+
+            let mut x = high ^ ((low << 31) | (low >> 33));
+
+            // SplitMix64 finalizer for strong bit avalanche
+            x ^= x >> 30;
+            x = x.wrapping_mul(0xbf58476d1ce4e5b9);
+            x ^= x >> 27;
+            x = x.wrapping_mul(0x94d049bb133111eb);
+            x ^= x >> 31;
+
+            self.state = x;
+        }
+
+        fn finish(&self) -> u64 {
+            self.state
+        }
+    }
+
+    /// The builder for the simple u64 hasher.
+    #[derive(Default)]
+    pub(super) struct BuildU128Hasher;
+
+    impl BuildHasher for BuildU128Hasher {
+        type Hasher = U128Hasher;
+
+        fn build_hasher(&self) -> Self::Hasher {
+            U128Hasher { state: 0 }
+        }
+    }
+
+    /// The type alias for a hashmap using the simple u64 hasher.
+    pub(super) type U128HashMap<V> = HashMap<u128, V, BuildU128Hasher>;
+}
 
 const CRYSTAL: u8 = b'#';
 const ROBOT: u8 = b'@';
@@ -153,7 +206,8 @@ fn solve_parallel(grid: &[String]) -> i64 {
             .unwrap()
     };
 
-    let mut visited = HashMap::from([(initial_robot_state, 0)]);
+    let mut visited = U128HashMap::default();
+    visited.insert(initial_robot_state, 0);
     let mut heap = BinaryHeap::from([Reverse((
         estimate_remaining_cost(&robots),
         0,
