@@ -2,6 +2,7 @@
 
 use super::{InputFileError, InputFileResult, Result};
 use std::cmp::Reverse;
+use std::collections::hash_map::Entry;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 
@@ -139,13 +140,18 @@ fn solve_parallel(grid: &[String]) -> i64 {
 
             let new_cost = steps + 1 + estimate_remaining_cost(&new_robots);
 
-            if let Some(&old_cost) = visited.get(&new_robots)
-                && old_cost <= new_cost
-            {
-                continue;
-            }
+            match visited.entry(new_robots.clone()) {
+                Entry::Occupied(mut entry) => {
+                    if *entry.get() <= new_cost {
+                        continue;
+                    }
 
-            visited.insert(new_robots.clone(), new_cost);
+                    *entry.get_mut() = new_cost;
+                }
+                Entry::Vacant(entry) => {
+                    entry.insert(new_cost);
+                }
+            }
             heap.push(Reverse((new_cost, steps + 1, new_robots)));
         }
     }
