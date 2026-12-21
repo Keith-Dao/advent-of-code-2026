@@ -492,7 +492,7 @@ where
     fn part_2(&mut self) -> Result<String> {
         let (mut graph, n) = self.get_or_parse_graph()?;
 
-        let target_components = graph
+        let obstacle_count = graph
             .iter()
             .filter(|direction| direction.get_direction_count() == 0)
             .count();
@@ -503,7 +503,7 @@ where
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
-        while uf.n_components != target_components + 1 {
+        while uf.n_components != obstacle_count + 1 {
             apply_known(
                 &mut graph,
                 n,
