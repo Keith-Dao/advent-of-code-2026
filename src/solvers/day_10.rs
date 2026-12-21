@@ -15,8 +15,7 @@ fn solve(grid: &Vec<String>) -> i64 {
             row.bytes()
                 .enumerate()
                 .filter(|(_, b)| *b == b'@')
-                .map(|(j, _)| (i, j))
-                .collect::<Vec<_>>()
+                .map(move |(j, _)| (i, j))
         })
         .collect::<Vec<_>>();
 
@@ -65,8 +64,7 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
             row.bytes()
                 .enumerate()
                 .filter(|(_, b)| *b == b'@')
-                .map(|(j, _)| (i, j))
-                .collect::<Vec<_>>()
+                .map(move |(j, _)| (i, j))
         })
         .collect::<Vec<_>>();
 
