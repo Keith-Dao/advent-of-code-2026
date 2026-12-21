@@ -73,7 +73,45 @@ fn solve_parallel(grid: &[String]) -> i64 {
     let n = grid[0].len();
 
     let robots = get_locations(grid, ROBOT);
+    let num_robots = robots.len();
     let shelters = get_locations(grid, SHELTER);
+
+    // All robots start in the top-left most position in a room. Every room in the same grid has the
+    // same length and height. For the inputs, the state can safely encoded in a 128 bit number.
+    // Since the first row is always blocked, the encoded state can have the row index offset by -1.
+    let room_width = robots[1].1 - robots[0].1;
+    let shift_amount = (room_width * (m - 1) - 1).ilog2() + 1;
+    let mask = (1 << shift_amount) - 1;
+    assert!(shift_amount * (num_robots as u32) <= u128::BITS);
+    let convert_coordinate_to_state = |coordinates: &Vec<(usize, usize)>| -> u128 {
+        let mut result = 0;
+        let mut offset = 1;
+        for (i, j) in coordinates {
+            result <<= shift_amount;
+            result |= ((i - 1) * room_width + j - offset) as u128;
+            offset += room_width;
+        }
+
+        result
+    };
+    let convert_state_to_coordinate = |mut state: u128| -> Vec<(usize, usize)> {
+        let mut result = Vec::with_capacity(num_robots);
+        let mut offset = 1 + num_robots * room_width;
+        for _ in 0..num_robots {
+            let robot_state = (state & mask) as usize;
+            state >>= shift_amount;
+            offset -= room_width;
+            let i = robot_state / room_width + 1;
+            let j = (robot_state % room_width) + offset;
+            result.push((i, j));
+        }
+        result.reverse();
+
+        result
+    };
+
+    let initial_robot_state = convert_coordinate_to_state(&robots);
+    let target_state = convert_coordinate_to_state(&shelters);
 
     let mut distance_to_shelter = vec![vec![i64::MAX; n]; m];
     let mut visited = vec![vec![false; n]; m];
@@ -115,33 +153,18 @@ fn solve_parallel(grid: &[String]) -> i64 {
             .unwrap()
     };
 
-    // All robots start in the top-left most position in a room. Every room in the same grid has the
-    // same length and height. For the inputs, the state can safely encoded in a 128 bit number.
-    // Since the first row is always blocked, the encoded state can have the row index offset by -1.
-    let room_width = robots[1].1 - robots[0].1;
-    let shift_amount = (room_width * (m - 1) - 1).ilog2() + 1;
-    assert!(shift_amount * (robots.len() as u32) <= u128::BITS);
-    let convert_coordinate_to_state = |coordinates: &Vec<(usize, usize)>| -> u128 {
-        let mut result = 0;
-        let mut offset = 1;
-        for (i, j) in coordinates {
-            result <<= shift_amount;
-            result |= ((i - 1) * room_width + j - offset) as u128;
-            offset += room_width;
-        }
-
-        result
-    };
-
-    let mut visited = HashMap::from([(convert_coordinate_to_state(&robots), 0)]);
-    let mut heap = BinaryHeap::from([Reverse((estimate_remaining_cost(&robots), 0, robots))]);
-    while let Some(Reverse((_, steps, robots))) = heap.pop() {
-        if robots
-            .iter()
-            .all(|&(i, j)| grid[i].as_bytes()[j] == SHELTER)
-        {
+    let mut visited = HashMap::from([(initial_robot_state, 0)]);
+    let mut heap = BinaryHeap::from([Reverse((
+        estimate_remaining_cost(&robots),
+        0,
+        initial_robot_state,
+    ))]);
+    while let Some(Reverse((_, steps, state))) = heap.pop() {
+        if state == target_state {
             return steps;
         }
+
+        let robots = convert_state_to_coordinate(state);
 
         for &[d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
             let new_robots = robots
@@ -155,8 +178,8 @@ fn solve_parallel(grid: &[String]) -> i64 {
                 .collect::<Vec<_>>();
 
             let new_cost = steps + 1 + estimate_remaining_cost(&new_robots);
-
-            match visited.entry(convert_coordinate_to_state(&new_robots)) {
+            let new_state = convert_coordinate_to_state(&new_robots);
+            match visited.entry(new_state) {
                 Entry::Occupied(mut entry) => {
                     if *entry.get() <= new_cost {
                         continue;
@@ -168,7 +191,7 @@ fn solve_parallel(grid: &[String]) -> i64 {
                     entry.insert(new_cost);
                 }
             }
-            heap.push(Reverse((new_cost, steps + 1, new_robots)));
+            heap.push(Reverse((new_cost, steps + 1, new_state)));
         }
     }
 
