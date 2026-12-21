@@ -11,17 +11,20 @@ const CRYSTAL: u8 = b'#';
 const ROBOT: u8 = b'@';
 const SHELTER: u8 = b'S';
 
-fn solve(grid: &Vec<String>) -> i64 {
-    let robots = grid
-        .iter()
+fn get_locations(grid: &Vec<String>, target: u8) -> Vec<(usize, usize)> {
+    grid.iter()
         .enumerate()
         .flat_map(|(i, row)| {
             row.bytes()
                 .enumerate()
-                .filter(|(_, b)| *b == ROBOT)
+                .filter(|&(_, b)| b == target)
                 .map(move |(j, _)| (i, j))
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
+
+fn solve(grid: &Vec<String>) -> i64 {
+    let robots = get_locations(grid, ROBOT);
 
     let mut result = 0;
     for robot in robots {
@@ -64,27 +67,8 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
     let m = grid.len();
     let n = grid[0].len();
 
-    let robots = grid
-        .iter()
-        .enumerate()
-        .flat_map(|(i, row)| {
-            row.bytes()
-                .enumerate()
-                .filter(|(_, b)| *b == ROBOT)
-                .map(move |(j, _)| (i, j))
-        })
-        .collect::<Vec<_>>();
-
-    let shelters = grid
-        .iter()
-        .enumerate()
-        .flat_map(|(i, row)| {
-            row.bytes()
-                .enumerate()
-                .filter(|(_, b)| *b == SHELTER)
-                .map(move |(j, _)| (i, j))
-        })
-        .collect::<Vec<_>>();
+    let robots = get_locations(grid, ROBOT);
+    let shelters = get_locations(grid, SHELTER);
 
     let mut distance_to_shelter = vec![vec![i64::MAX; n]; m];
     for (robot_i, &shelter) in shelters.iter().enumerate() {
