@@ -9,7 +9,7 @@ const CRYSTAL: u8 = b'#';
 const ROBOT: u8 = b'@';
 const SHELTER: u8 = b'S';
 
-fn get_locations(grid: &Vec<String>, target: u8) -> Vec<(usize, usize)> {
+fn get_locations(grid: &[String], target: u8) -> Vec<(usize, usize)> {
     grid.iter()
         .enumerate()
         .flat_map(|(i, row)| {
@@ -21,7 +21,7 @@ fn get_locations(grid: &Vec<String>, target: u8) -> Vec<(usize, usize)> {
         .collect()
 }
 
-fn solve(grid: &Vec<String>) -> i64 {
+fn solve(grid: &[String]) -> i64 {
     let m = grid.len();
     let n = grid[0].len();
 
@@ -63,10 +63,11 @@ fn solve(grid: &Vec<String>) -> i64 {
             }
         }
     }
+
     result
 }
 
-fn solve_parallel(grid: &Vec<String>) -> i64 {
+fn solve_parallel(grid: &[String]) -> i64 {
     let m = grid.len();
     let n = grid[0].len();
 
