@@ -138,27 +138,26 @@ fn solve_parallel(grid: &[String]) -> i64 {
     assert!(shift_amount * (num_robots as u32) <= u128::BITS);
     let convert_coordinate_to_state = |coordinates: &Vec<(usize, usize)>| -> u128 {
         let mut result = 0;
-        let mut offset = 1;
-        for (i, j) in coordinates {
+        let mut offset = n;
+        for (i, j) in coordinates.into_iter().rev() {
+            offset -= room_width;
             result <<= shift_amount;
             result |= ((i - 1) * room_width + j - offset) as u128;
-            offset += room_width;
         }
 
         result
     };
     let convert_state_to_coordinate = |mut state: u128| -> Vec<(usize, usize)> {
         let mut result = Vec::with_capacity(num_robots);
-        let mut offset = 1 + num_robots * room_width;
+        let mut offset = 1;
         for _ in 0..num_robots {
             let robot_state = (state & mask) as usize;
             state >>= shift_amount;
-            offset -= room_width;
             let i = robot_state / room_width + 1;
             let j = (robot_state % room_width) + offset;
             result.push((i, j));
+            offset += room_width;
         }
-        result.reverse();
 
         result
     };
