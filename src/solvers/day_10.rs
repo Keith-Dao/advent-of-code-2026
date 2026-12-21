@@ -7,6 +7,10 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 
+const CRYSTAL: u8 = b'#';
+const ROBOT: u8 = b'@';
+const SHELTER: u8 = b'S';
+
 fn solve(grid: &Vec<String>) -> i64 {
     let robots = grid
         .iter()
@@ -14,7 +18,7 @@ fn solve(grid: &Vec<String>) -> i64 {
         .flat_map(|(i, row)| {
             row.bytes()
                 .enumerate()
-                .filter(|(_, b)| *b == b'@')
+                .filter(|(_, b)| *b == ROBOT)
                 .map(move |(j, _)| (i, j))
         })
         .collect::<Vec<_>>();
@@ -34,11 +38,11 @@ fn solve(grid: &Vec<String>) -> i64 {
                     let n_i = (i as isize + d_i) as usize;
                     let n_j = (j as isize + d_j) as usize;
                     let c = grid[n_i].as_bytes()[n_j];
-                    if c == b'#' {
+                    if c == CRYSTAL {
                         continue;
                     }
 
-                    if c == b'S' {
+                    if c == SHELTER {
                         result += steps;
                         done = true;
                         break;
@@ -63,7 +67,7 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
         .flat_map(|(i, row)| {
             row.bytes()
                 .enumerate()
-                .filter(|(_, b)| *b == b'@')
+                .filter(|(_, b)| *b == ROBOT)
                 .map(move |(j, _)| (i, j))
         })
         .collect::<Vec<_>>();
@@ -83,11 +87,11 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
                     let n_i = (i as isize + d_i) as usize;
                     let n_j = (j as isize + d_j) as usize;
                     let c = grid[n_i].as_bytes()[n_j];
-                    if c == b'#' {
+                    if c == CRYSTAL {
                         continue;
                     }
 
-                    if c == b'S' {
+                    if c == SHELTER {
                         targets[robot_i] = (n_i, n_j);
                         done = true;
                         break;
@@ -128,7 +132,7 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
                     let n_i = (i as isize + d_i) as usize;
                     let n_j = (j as isize + d_j) as usize;
                     let c = grid[n_i].as_bytes()[n_j];
-                    if c == b'#' { (i, j) } else { (n_i, n_j) }
+                    if c == CRYSTAL { (i, j) } else { (n_i, n_j) }
                 })
                 .collect::<Vec<_>>();
 
