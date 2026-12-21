@@ -61,6 +61,9 @@ fn solve(grid: &Vec<String>) -> i64 {
 }
 
 fn solve_parallel(grid: &Vec<String>) -> i64 {
+    let m = grid.len();
+    let n = grid[0].len();
+
     let robots = grid
         .iter()
         .enumerate()
@@ -72,16 +75,26 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
         })
         .collect::<Vec<_>>();
 
-    let mut targets = vec![(0, 0); robots.len()];
-    for (robot_i, &robot) in robots.iter().enumerate() {
+    let shelters = grid
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.bytes()
+                .enumerate()
+                .filter(|(_, b)| *b == SHELTER)
+                .map(move |(j, _)| (i, j))
+        })
+        .collect::<Vec<_>>();
+
+    let mut distance_to_shelter = vec![vec![i64::MAX; n]; m];
+    for (robot_i, &shelter) in shelters.iter().enumerate() {
         let mut steps = 0;
-        let mut queue = VecDeque::from([robot]);
-        let mut visited = HashSet::from([robot]);
-        let mut done = false;
-        while !done && !queue.is_empty() {
-            steps += 1;
+        let mut queue = VecDeque::from([shelter]);
+        let mut visited = HashSet::from([shelter]);
+        while !queue.is_empty() {
             for _ in 0..queue.len() {
                 let (i, j) = queue.pop_front().unwrap();
+                distance_to_shelter[i][j] = steps;
 
                 for [d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
                     let n_i = (i as isize + d_i) as usize;
@@ -91,12 +104,6 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
                         continue;
                     }
 
-                    if c == SHELTER {
-                        targets[robot_i] = (n_i, n_j);
-                        done = true;
-                        break;
-                    }
-
                     if (visited.contains(&(n_i, n_j))) {
                         continue;
                     }
@@ -104,23 +111,27 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
                     queue.push_back((n_i, n_j));
                 }
             }
+
+            steps += 1;
         }
     }
 
-    let cost = robots
-        .iter()
-        .zip(targets.iter())
-        .map(|(&(i_0, j_0), &(i_1, j_1))| i_0.abs_diff(i_1) + j_0.abs_diff(j_1))
-        .max()
-        .unwrap();
+    let estimate_remaining_cost = |robots: &Vec<(usize, usize)>| -> i64 {
+        robots
+            .iter()
+            .map(|&(i, j)| distance_to_shelter[i][j])
+            .max()
+            .unwrap()
+    };
+
+    let cost = estimate_remaining_cost(&robots);
 
     let mut heap = BinaryHeap::from([Reverse((cost, 0, robots.clone()))]);
     let mut visited = HashMap::from([(robots, 0)]);
     while let Some(Reverse((_, steps, robots))) = heap.pop() {
         if robots
             .iter()
-            .zip(targets.iter())
-            .all(|(robot, target)| robot == target)
+            .all(|&(i, j)| grid[i].as_bytes()[j] == SHELTER)
         {
             return steps as _;
         }
@@ -136,14 +147,7 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
                 })
                 .collect::<Vec<_>>();
 
-            let new_cost = steps
-                + 1
-                + new_robots
-                    .iter()
-                    .zip(targets.iter())
-                    .map(|(&(i_0, j_0), &(i_1, j_1))| i_0.abs_diff(i_1) + j_0.abs_diff(j_1))
-                    .max()
-                    .unwrap();
+            let new_cost = steps + 1 + estimate_remaining_cost(&new_robots);
 
             if visited.contains_key(&new_robots) && visited[&new_robots] <= new_cost {
                 continue;
