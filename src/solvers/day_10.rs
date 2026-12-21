@@ -1,10 +1,8 @@
 //! The day 10 solver.
 
-#![allow(unused)]
-
 use super::{InputFileError, InputFileResult, Result};
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 
 const CRYSTAL: u8 = b'#';
@@ -24,13 +22,17 @@ fn get_locations(grid: &Vec<String>, target: u8) -> Vec<(usize, usize)> {
 }
 
 fn solve(grid: &Vec<String>) -> i64 {
+    let m = grid.len();
+    let n = grid[0].len();
+
     let robots = get_locations(grid, ROBOT);
 
     let mut result = 0;
+    let mut visited = vec![vec![false; n]; m];
     for robot in robots {
         let mut steps = 0;
         let mut queue = VecDeque::from([robot]);
-        let mut visited = HashSet::from([robot]);
+        visited[robot.0][robot.1] = true;
         let mut done = false;
         while !done && !queue.is_empty() {
             steps += 1;
@@ -51,10 +53,11 @@ fn solve(grid: &Vec<String>) -> i64 {
                         break;
                     }
 
-                    if (visited.contains(&(n_i, n_j))) {
+                    if visited[n_i][n_j] {
                         continue;
                     }
-                    visited.insert((n_i, n_j));
+
+                    visited[n_i][n_j] = true;
                     queue.push_back((n_i, n_j));
                 }
             }
@@ -71,10 +74,11 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
     let shelters = get_locations(grid, SHELTER);
 
     let mut distance_to_shelter = vec![vec![i64::MAX; n]; m];
+    let mut visited = vec![vec![false; n]; m];
     for (robot_i, &shelter) in shelters.iter().enumerate() {
         let mut steps = 0;
         let mut queue = VecDeque::from([shelter]);
-        let mut visited = HashSet::from([shelter]);
+        visited[shelter.0][shelter.1] = true;
         while !queue.is_empty() {
             for _ in 0..queue.len() {
                 let (i, j) = queue.pop_front().unwrap();
@@ -88,10 +92,11 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
                         continue;
                     }
 
-                    if (visited.contains(&(n_i, n_j))) {
+                    if visited[n_i][n_j] {
                         continue;
                     }
-                    visited.insert((n_i, n_j));
+
+                    visited[n_i][n_j] = true;
                     queue.push_back((n_i, n_j));
                 }
             }
