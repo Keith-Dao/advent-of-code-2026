@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::BitOr;
 
+/// A single direction.
 #[derive(Clone, Copy)]
 enum Direction {
     Up,
@@ -43,46 +44,71 @@ impl Direction {
         )
     }
 
-    fn apply_to_flat_index_unchecked(&self, i: usize, n: usize) -> usize {
+    /// Apply the direction to a flattened index.
+    ///
+    /// Assumptions:
+    ///
+    /// Bounds checking has been completed prior and that the operation is valid in the higher
+    /// dimensional space.
+    fn apply_to_flat_index_unchecked(&self, i: usize, row_length: usize) -> usize {
         match *self {
-            Self::Up => i - n,
-            Self::Down => i + n,
+            Self::Up => i - row_length,
+            Self::Down => i + row_length,
             Self::Left => i - 1,
             Self::Right => i + 1,
         }
     }
 }
 
+/// A bitmask for the four possible directions a position can have.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct DirectionsMask(u8);
 
 impl DirectionsMask {
+    /// The single direction enums in order of the mask bit flags.
     const DIRECTIONS: [Direction; 4] = [
         Direction::Up,
         Direction::Down,
         Direction::Left,
         Direction::Right,
     ];
-    const UP_FLAG: u8 = 1;
-    const DOWN_FLAG: u8 = 1 << 1;
-    const LEFT_FLAG: u8 = 1 << 2;
-    const RIGHT_FLAG: u8 = 1 << 3;
 
+    /// The up direction bit mask.
+    const UP_MASK: u8 = 1;
+    /// The down direction bit mask.
+    const DOWN_MASK: u8 = 1 << 1;
+    /// The left direction bit mask.
+    const LEFT_MASK: u8 = 1 << 2;
+    /// The right direction bit mask.
+    const RIGHT_MASK: u8 = 1 << 3;
+
+    /// The mask with no directions.
     const NONE: Self = Self::default();
+    /// The mask with only the up direction.
     const UP: Self = Self::default().with_up();
+    /// The mask with only the down direction.
     const DOWN: Self = Self::default().with_down();
+    /// The mask with only the left direction.
     const LEFT: Self = Self::default().with_left();
+    /// The mask with only the right direction.
     const RIGHT: Self = Self::default().with_right();
+    /// The mask with all directions.
     const ALL: Self = Self::default()
         .with_up()
         .with_down()
         .with_left()
         .with_right();
+    /// The mask with horizontal directions.
     const HORIZONTAL: Self = Self::default().with_left().with_right();
+    /// The mask with vertical directions.
     const VERTICAL: Self = Self::default().with_up().with_down();
+    /// The mask with up and left directions.
     const ABOVE_LEFT: Self = Self::default().with_up().with_left();
+    /// The mask with up and right directions.
     const ABOVE_RIGHT: Self = Self::default().with_up().with_right();
+    /// The mask with down and left directions.
     const BELOW_LEFT: Self = Self::default().with_down().with_left();
+    /// The mask with down and right directions.
     const BELOW_RIGHT: Self = Self::default().with_down().with_right();
 
     /// Create the default empty mask.
@@ -92,25 +118,25 @@ impl DirectionsMask {
 
     /// Add the up direction.
     const fn with_up(mut self) -> Self {
-        self.0 |= Self::UP_FLAG;
+        self.0 |= Self::UP_MASK;
         self
     }
 
     /// Add the down direction.
     const fn with_down(mut self) -> Self {
-        self.0 |= Self::DOWN_FLAG;
+        self.0 |= Self::DOWN_MASK;
         self
     }
 
     /// Add the left direction.
     const fn with_left(mut self) -> Self {
-        self.0 |= Self::LEFT_FLAG;
+        self.0 |= Self::LEFT_MASK;
         self
     }
 
     /// Add the right direction.
     const fn with_right(mut self) -> Self {
-        self.0 |= Self::RIGHT_FLAG;
+        self.0 |= Self::RIGHT_MASK;
         self
     }
 
@@ -244,6 +270,7 @@ impl Tile {
     }
 }
 
+/// The union find data structure.
 struct UnionFind {
     parents: Vec<usize>,
     sizes: Vec<usize>,
@@ -251,6 +278,7 @@ struct UnionFind {
 }
 
 impl UnionFind {
+    /// Create a new union find data structure where all components are disconnected.
     fn new(n: usize) -> Self {
         Self {
             parents: (0..n).collect(),
@@ -259,6 +287,11 @@ impl UnionFind {
         }
     }
 
+    /// Find the parent of the given index.
+    ///
+    /// Note:
+    ///
+    /// Path compression is performed during find.
     fn find(&mut self, mut x: usize) -> usize {
         while x != self.parents[x] {
             self.parents[x] = self.parents[self.parents[x]];
@@ -268,6 +301,7 @@ impl UnionFind {
         x
     }
 
+    /// Union the two indexes. Returns if two distinct components are merged.
     fn union(&mut self, x: usize, y: usize) -> bool {
         let mut x = self.find(x);
         let mut y = self.find(y);
@@ -288,23 +322,22 @@ impl UnionFind {
     }
 }
 
-fn flat_to_2d(i: usize, row_length: usize) -> (isize, isize) {
-    ((i / row_length) as isize, (i % row_length) as isize)
-}
-
+/// A queue that only enqueues if it is not currently in the queue.
 struct UniqueQueue {
     data: VecDeque<usize>,
     in_queue: Vec<bool>,
 }
 
 impl UniqueQueue {
-    fn new(n: usize) -> Self {
+    /// Create a new unique queue with all indexes enqueued.
+    fn new_full(n: usize) -> Self {
         Self {
             data: (0..n).collect(),
             in_queue: vec![true; n],
         }
     }
 
+    /// Try pop an element from the front of the queue.
     fn pop_front(&mut self) -> Option<usize> {
         if let Some(x) = self.data.pop_front() {
             self.in_queue[x] = false;
@@ -314,6 +347,8 @@ impl UniqueQueue {
         }
     }
 
+    /// Try push an element to the back of the queue. Returning if the element was successfully
+    /// enqueued.
     fn push_back(&mut self, x: usize) -> bool {
         if self.in_queue[x] {
             return false;
@@ -326,7 +361,15 @@ impl UniqueQueue {
     }
 }
 
-fn apply_known(
+/// Converts a flattened index into its 2d coordinate.
+fn flattened_index_to_coordinate(i: usize, row_length: usize) -> (isize, isize) {
+    ((i / row_length) as isize, (i % row_length) as isize)
+}
+
+/// Try repair the graph using the positions in the queue.
+///
+/// A repair is possible if exactly two directions of a position is remaining.
+fn try_repair(
     graph: &mut Vec<DirectionsMask>,
     n: usize,
     uf: &mut UnionFind,
@@ -390,6 +433,16 @@ impl<R> Solver<R>
 where
     R: BufRead,
 {
+    /// Parse the graph from the input and store the results directly in the solver struct.
+    ///
+    /// As part of this parsing, directions that will lead out of bounds are pruned, allowing
+    /// bound checking to be skipped in the future.
+    ///
+    /// Errors:
+    ///
+    /// Returns `Err` if:
+    /// - The file does not exist or could not be read.
+    /// - The tile value is not valid.
     fn parse_graph(&mut self) -> InputFileResult<()> {
         for line in self.reader.by_ref().lines() {
             let line = line?;
@@ -412,9 +465,10 @@ where
         // Prune out of bounds directions.
         for (i, directions) in self.graph.iter_mut().enumerate() {
             for direction in directions.clone().get_directions() {
-                let (n_i, n_j) = direction.apply_to_coordinate(flat_to_2d(i, self.n));
+                let (row, col) =
+                    direction.apply_to_coordinate(flattened_index_to_coordinate(i, self.n));
 
-                if 0 <= n_i && n_i < m as isize && 0 <= n_j && n_j < self.n as isize {
+                if 0 <= row && row < m as isize && 0 <= col && col < self.n as isize {
                     continue;
                 }
 
@@ -425,6 +479,13 @@ where
         Ok(())
     }
 
+    /// Get the cached graph.
+    ///
+    /// If it has not been cached, parse and store the graph using [`parse_graph`].
+    ///
+    /// Errors:
+    ///
+    /// See [`parse_graph`].
     fn get_or_parse_graph(&mut self) -> InputFileResult<(Vec<DirectionsMask>, usize)> {
         if self.n == 0 {
             self.parse_graph()?;
@@ -464,11 +525,11 @@ where
         let (mut graph, n) = self.get_or_parse_graph()?;
 
         let mut uf = UnionFind::new(graph.len());
-        let mut queue = UniqueQueue::new(graph.len());
+        let mut queue = UniqueQueue::new_full(graph.len());
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
-        apply_known(
+        try_repair(
             &mut graph,
             n,
             &mut uf,
@@ -479,7 +540,7 @@ where
 
         let mut result = 0;
         for (k, adjacent) in graph.into_iter().enumerate() {
-            let (i, j) = flat_to_2d(k, n);
+            let (i, j) = flattened_index_to_coordinate(k, n);
             let position_factor = 1 + i + j * 1000;
             if let Ok(tile) = Tile::try_from(adjacent) {
                 result += position_factor as usize * tile.get_base_print_cost();
@@ -498,13 +559,13 @@ where
             .count();
 
         let mut uf = UnionFind::new(graph.len());
-        let mut queue = UniqueQueue::new(graph.len());
-        let mut undecided_queue = (0..graph.len()).collect::<Vec<_>>();
+        let mut queue = UniqueQueue::new_full(graph.len());
+        let mut unconfirmed = (0..graph.len()).collect::<Vec<_>>();
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
         while uf.n_components != obstacle_count + 1 {
-            apply_known(
+            try_repair(
                 &mut graph,
                 n,
                 &mut uf,
@@ -513,14 +574,16 @@ where
                 &mut undecided,
             );
 
-            undecided_queue.retain(|&i| graph[i].get_direction_count() > 2);
-            for &i in &undecided_queue {
-                let parent = uf.find(i);
+            unconfirmed.retain(|&i| graph[i].get_direction_count() > 2);
+            // Prune any directions from unconfirmed positions, where it will connect to another
+            // unconfirmed position within the same component.
+            for &i in &unconfirmed {
+                let component = uf.find(i);
 
                 for direction in graph[i].clone().get_directions() {
                     let j = direction.apply_to_flat_index_unchecked(i, n);
 
-                    if graph[j].get_direction_count() == 2 || parent != uf.find(j) {
+                    if graph[j].get_direction_count() == 2 || component != uf.find(j) {
                         continue;
                     }
 
@@ -535,7 +598,7 @@ where
 
         let mut result = 0;
         for (k, adjacent) in graph.into_iter().enumerate() {
-            let (i, j) = flat_to_2d(k, n);
+            let (i, j) = flattened_index_to_coordinate(k, n);
             let position_factor = 1 + i + j * 1000;
             let tile = Tile::try_from(adjacent)?;
 
