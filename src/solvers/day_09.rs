@@ -324,12 +324,12 @@ impl UnionFind {
 }
 
 /// A queue that only enqueues if it is not currently in the queue.
-struct UniqueQueue {
+struct DedupQueue {
     data: VecDeque<usize>,
     in_queue: Vec<bool>,
 }
 
-impl UniqueQueue {
+impl DedupQueue {
     /// Create a new unique queue with all indexes enqueued.
     fn new_full(n: usize) -> Self {
         Self {
@@ -374,7 +374,7 @@ fn try_repair(
     graph: &mut Vec<DirectionsMask>,
     n: usize,
     uf: &mut UnionFind,
-    queue: &mut UniqueQueue,
+    queue: &mut DedupQueue,
     known: &mut Vec<Direction>,
     undecided: &mut Vec<Direction>,
 ) {
@@ -526,7 +526,7 @@ where
         let (mut graph, n) = self.get_or_parse_graph()?;
 
         let mut uf = UnionFind::new(graph.len());
-        let mut queue = UniqueQueue::new_full(graph.len());
+        let mut queue = DedupQueue::new_full(graph.len());
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
 
@@ -560,7 +560,7 @@ where
             .count();
 
         let mut uf = UnionFind::new(graph.len());
-        let mut queue = UniqueQueue::new_full(graph.len());
+        let mut queue = DedupQueue::new_full(graph.len());
         let mut unconfirmed = (0..graph.len()).collect::<Vec<_>>();
         let mut known = Vec::with_capacity(4);
         let mut undecided = Vec::with_capacity(4);
