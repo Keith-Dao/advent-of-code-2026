@@ -39,9 +39,9 @@ fn solve(grid: &[String]) -> i64 {
             for _ in 0..queue.len() {
                 let (i, j) = queue.pop_front().unwrap();
 
-                for [d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
-                    let n_i = (i as isize + d_i) as usize;
-                    let n_j = (j as isize + d_j) as usize;
+                for &[d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
+                    let n_i = i.wrapping_add_signed(d_i);
+                    let n_j = j.wrapping_add_signed(d_j);
                     let c = grid[n_i].as_bytes()[n_j];
                     if c == CRYSTAL {
                         continue;
@@ -85,9 +85,9 @@ fn solve_parallel(grid: &[String]) -> i64 {
                 let (i, j) = queue.pop_front().unwrap();
                 distance_to_shelter[i][j] = steps;
 
-                for [d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
-                    let n_i = (i as isize + d_i) as usize;
-                    let n_j = (j as isize + d_j) as usize;
+                for &[d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
+                    let n_i = i.wrapping_add_signed(d_i);
+                    let n_j = j.wrapping_add_signed(d_j);
                     let c = grid[n_i].as_bytes()[n_j];
                     if c == CRYSTAL {
                         continue;
@@ -123,15 +123,15 @@ fn solve_parallel(grid: &[String]) -> i64 {
             .iter()
             .all(|&(i, j)| grid[i].as_bytes()[j] == SHELTER)
         {
-            return steps as _;
+            return steps;
         }
 
-        for [d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
+        for &[d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
             let new_robots = robots
                 .iter()
                 .map(|&(i, j)| {
-                    let n_i = (i as isize + d_i) as usize;
-                    let n_j = (j as isize + d_j) as usize;
+                    let n_i = i.wrapping_add_signed(d_i);
+                    let n_j = j.wrapping_add_signed(d_j);
                     let c = grid[n_i].as_bytes()[n_j];
                     if c == CRYSTAL { (i, j) } else { (n_i, n_j) }
                 })
