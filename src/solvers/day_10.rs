@@ -149,7 +149,9 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
 
             let new_cost = steps + 1 + estimate_remaining_cost(&new_robots);
 
-            if visited.contains_key(&new_robots) && visited[&new_robots] <= new_cost {
+            if let Some(&old_cost) = visited.get(&new_robots)
+                && old_cost <= new_cost
+            {
                 continue;
             }
 
