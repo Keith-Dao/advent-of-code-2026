@@ -135,7 +135,7 @@ impl DirectionsMask {
 
     /// Removes directions from the mask. Returns true if at least one direction is removed.
     fn remove(&mut self, other: Self) -> bool {
-        let result = self.contains(other);
+        let result = self.0 & other.0 != 0;
         self.0 &= !other.0;
         result
     }
