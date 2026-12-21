@@ -513,11 +513,7 @@ where
                 &mut undecided,
             );
 
-            undecided_queue.retain(|&i| {
-                let direction_count = graph[i].get_direction_count();
-                direction_count != 0 && direction_count != 2
-            });
-
+            undecided_queue.retain(|&i| graph[i].get_direction_count() > 2);
             for &i in &undecided_queue {
                 let parent = uf.find(i);
 
