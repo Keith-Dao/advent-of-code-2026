@@ -254,18 +254,19 @@ impl Tile {
             _ => 0,
         }
     }
+}
 
-    /// Gets the possible directions.
-    fn get_directions(&self) -> DirectionsMask {
-        match self {
-            Self::Damaged => DirectionsMask::ALL,
-            Self::Vertical => DirectionsMask::VERTICAL,
-            Self::Horizontal => DirectionsMask::HORIZONTAL,
-            Self::BelowRight => DirectionsMask::BELOW_RIGHT,
-            Self::BelowLeft => DirectionsMask::BELOW_LEFT,
-            Self::AboveRight => DirectionsMask::ABOVE_RIGHT,
-            Self::AboveLeft => DirectionsMask::ABOVE_LEFT,
-            Self::Obstruction => DirectionsMask::NONE,
+impl From<Tile> for DirectionsMask {
+    fn from(value: Tile) -> Self {
+        match value {
+            Tile::Damaged => Self::ALL,
+            Tile::Vertical => Self::VERTICAL,
+            Tile::Horizontal => Self::HORIZONTAL,
+            Tile::BelowRight => Self::BELOW_RIGHT,
+            Tile::BelowLeft => Self::BELOW_LEFT,
+            Tile::AboveRight => Self::ABOVE_RIGHT,
+            Tile::AboveLeft => Self::ABOVE_LEFT,
+            Tile::Obstruction => Self::NONE,
         }
     }
 }
@@ -456,7 +457,7 @@ where
                     .map(|c| Tile::try_from(c))
                     .collect::<InputFileResult<Vec<Tile>>>()?
                     .into_iter()
-                    .map(|tile| tile.get_directions()),
+                    .map(DirectionsMask::from),
             )
         }
 
