@@ -16,7 +16,7 @@ enum Direction {
 
 impl Direction {
     /// Get the coordinate change for a mask with one direction.
-    fn get_coordinate_change(&self) -> (isize, isize) {
+    fn to_coordinate_change(&self) -> (isize, isize) {
         match self {
             Self::Up => (-1, 0),
             Self::Down => (1, 0),
@@ -26,7 +26,7 @@ impl Direction {
     }
 
     /// Gets the opposite direction of a single direction.
-    fn get_opposite_direction(&self) -> Self {
+    fn opposite_direction(&self) -> Self {
         match self {
             Self::Up => Self::Down,
             Self::Down => Self::Up,
@@ -37,7 +37,7 @@ impl Direction {
 
     /// Applies a single direction to a coordinate to get the new coordinate.
     fn apply_to_coordinate(&self, coordinate: (isize, isize)) -> (isize, isize) {
-        let coordinate_change = self.get_coordinate_change();
+        let coordinate_change = self.to_coordinate_change();
         (
             coordinate.0 + coordinate_change.0,
             coordinate.1 + coordinate_change.1,
@@ -141,12 +141,12 @@ impl DirectionsMask {
     }
 
     /// Gets the number of directions set.
-    const fn get_direction_count(&self) -> u32 {
+    const fn count(&self) -> u32 {
         self.0.count_ones()
     }
 
     /// Gets the individual directions.
-    fn get_directions(&self) -> impl Iterator<Item = Direction> {
+    fn directions(&self) -> impl Iterator<Item = Direction> {
         Self::DIRECTIONS
             .into_iter()
             .enumerate()
@@ -243,7 +243,7 @@ impl TryFrom<DirectionsMask> for Tile {
 
 impl Tile {
     /// Gets the base print cost for a tile.
-    fn get_base_print_cost(&self) -> usize {
+    fn base_print_cost(&self) -> usize {
         match self {
             Self::Vertical => 2,
             Self::Horizontal => 3,
@@ -382,15 +382,15 @@ fn try_repair(
         known.clear();
         undecided.clear();
 
-        for direction in graph[i].clone().get_directions() {
+        for direction in graph[i].clone().directions() {
             let j = direction.apply_to_flat_index_unchecked(i, n);
 
-            if !graph[j].contains(direction.get_opposite_direction().into()) {
+            if !graph[j].contains(direction.opposite_direction().into()) {
                 graph[i].remove(direction.into());
                 continue;
             }
 
-            if graph[j].get_direction_count() == 2 {
+            if graph[j].count() == 2 {
                 known.push(direction);
             } else {
                 undecided.push(direction);
@@ -465,7 +465,7 @@ where
 
         // Prune out of bounds directions.
         for (i, directions) in self.graph.iter_mut().enumerate() {
-            for direction in directions.clone().get_directions() {
+            for direction in directions.clone().directions() {
                 let (row, col) =
                     direction.apply_to_coordinate(flattened_index_to_coordinate(i, self.n));
 
@@ -544,7 +544,7 @@ where
             let (i, j) = flattened_index_to_coordinate(k, n);
             let position_factor = 1 + i + j * 1000;
             if let Ok(tile) = Tile::try_from(adjacent) {
-                result += position_factor as usize * tile.get_base_print_cost();
+                result += position_factor as usize * tile.base_print_cost();
             }
         }
 
@@ -556,7 +556,7 @@ where
 
         let obstacle_count = graph
             .iter()
-            .filter(|direction| direction.get_direction_count() == 0)
+            .filter(|direction| direction.count() == 0)
             .count();
 
         let mut uf = UnionFind::new(graph.len());
@@ -575,21 +575,21 @@ where
                 &mut undecided,
             );
 
-            unconfirmed.retain(|&i| graph[i].get_direction_count() > 2);
+            unconfirmed.retain(|&i| graph[i].count() > 2);
             // Prune any directions from unconfirmed positions, where it will connect to another
             // unconfirmed position within the same component.
             for &i in &unconfirmed {
                 let component = uf.find(i);
 
-                for direction in graph[i].clone().get_directions() {
+                for direction in graph[i].clone().directions() {
                     let j = direction.apply_to_flat_index_unchecked(i, n);
 
-                    if graph[j].get_direction_count() == 2 || component != uf.find(j) {
+                    if graph[j].count() == 2 || component != uf.find(j) {
                         continue;
                     }
 
                     graph[i].remove(direction.into());
-                    graph[j].remove(direction.get_opposite_direction().into());
+                    graph[j].remove(direction.opposite_direction().into());
 
                     queue.push_back(i);
                     queue.push_back(j);
@@ -603,7 +603,7 @@ where
             let position_factor = 1 + i + j * 1000;
             let tile = Tile::try_from(adjacent)?;
 
-            result += position_factor as usize * tile.get_base_print_cost();
+            result += position_factor as usize * tile.base_print_cost();
         }
 
         Ok(result.to_string())
