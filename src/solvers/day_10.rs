@@ -75,7 +75,7 @@ fn solve_parallel(grid: &Vec<String>) -> i64 {
 
     let mut distance_to_shelter = vec![vec![i64::MAX; n]; m];
     let mut visited = vec![vec![false; n]; m];
-    for (robot_i, &shelter) in shelters.iter().enumerate() {
+    for shelter in shelters {
         let mut steps = 0;
         let mut queue = VecDeque::from([shelter]);
         visited[shelter.0][shelter.1] = true;
