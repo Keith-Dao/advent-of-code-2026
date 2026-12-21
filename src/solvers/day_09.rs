@@ -426,7 +426,7 @@ fn try_repair(
 /// Day 9 solver.
 pub struct Solver<R> {
     reader: R,
-    n: usize,
+    row_length: usize,
     graph: Vec<DirectionsMask>,
 }
 
@@ -451,7 +451,7 @@ where
                 continue;
             }
 
-            self.n = line.len();
+            self.row_length = line.len();
             self.graph.extend(
                 line.bytes()
                     .map(|c| Tile::try_from(c))
@@ -461,15 +461,16 @@ where
             )
         }
 
-        let m = self.graph.len() / self.n;
+        let num_rows = self.graph.len() / self.row_length;
 
         // Prune out of bounds directions.
         for (i, directions) in self.graph.iter_mut().enumerate() {
             for direction in directions.clone().directions() {
-                let (row, col) =
-                    direction.apply_to_coordinate(flattened_index_to_coordinate(i, self.n));
+                let (row, col) = direction
+                    .apply_to_coordinate(flattened_index_to_coordinate(i, self.row_length));
 
-                if 0 <= row && row < m as isize && 0 <= col && col < self.n as isize {
+                if 0 <= row && row < num_rows as isize && 0 <= col && col < self.row_length as isize
+                {
                     continue;
                 }
 
@@ -488,14 +489,14 @@ where
     ///
     /// See [`parse_graph`].
     fn get_or_parse_graph(&mut self) -> InputFileResult<(Vec<DirectionsMask>, usize)> {
-        if self.n == 0 {
+        if self.row_length == 0 {
             self.parse_graph()?;
         }
 
         Ok((
             // Graph must be cloned as each part mutates the graph.
             self.graph.clone(),
-            self.n,
+            self.row_length,
         ))
     }
 }
@@ -507,7 +508,7 @@ where
     fn new(reader: R) -> Self {
         Self {
             reader,
-            n: 0,
+            row_length: 0,
             graph: Vec::new(),
         }
     }
