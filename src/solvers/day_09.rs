@@ -17,7 +17,7 @@ enum Direction {
 impl Direction {
     /// Get the coordinate change for a mask with one direction.
     fn get_coordinate_change(&self) -> (isize, isize) {
-        match *self {
+        match self {
             Self::Up => (-1, 0),
             Self::Down => (1, 0),
             Self::Left => (0, -1),
@@ -27,7 +27,7 @@ impl Direction {
 
     /// Gets the opposite direction of a single direction.
     fn get_opposite_direction(&self) -> Self {
-        match *self {
+        match self {
             Self::Up => Self::Down,
             Self::Down => Self::Up,
             Self::Left => Self::Right,
@@ -51,7 +51,7 @@ impl Direction {
     /// Bounds checking has been completed prior and that the operation is valid in the higher
     /// dimensional space.
     fn apply_to_flat_index_unchecked(&self, i: usize, row_length: usize) -> usize {
-        match *self {
+        match self {
             Self::Up => i - row_length,
             Self::Down => i + row_length,
             Self::Left => i - 1,
