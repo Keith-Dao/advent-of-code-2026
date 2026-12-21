@@ -35,7 +35,11 @@ fn main() {
                 eprintln!("error: Day {day} does not have a solver.");
                 std::process::exit(1);
             }
-            _ => (),
+            Err(error) => {
+                eprintln!("error: The day {day} solver encountered the following error. {error:?}");
+                std::process::exit(1);
+            }
+            Ok(()) => (),
         },
         None => solvers::run_all(&args.input),
     };
