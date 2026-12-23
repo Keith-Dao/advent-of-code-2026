@@ -1,6 +1,6 @@
 //! The day 10 solver.
 
-use super::{InputFileError, InputFileResult, Result};
+use super::{InputFileResult, Result};
 use hash::U128HashMap;
 use std::cmp::Reverse;
 use std::collections::hash_map::Entry;
@@ -62,6 +62,23 @@ mod hash {
 const CRYSTAL: u8 = b'#';
 const ROBOT: u8 = b'@';
 const SHELTER: u8 = b'S';
+
+fn extract_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileResult<usize> {
+    grid.clear();
+
+    let mut n = 0;
+    for line in reader.lines() {
+        let line = line?;
+        if line.is_empty() {
+            return Ok(n);
+        }
+
+        n = line.len();
+        grid.push_str(&line);
+    }
+
+    Ok(n)
+}
 
 fn get_locations(grid: &str, target: u8) -> Vec<usize> {
     grid.bytes()
@@ -268,20 +285,9 @@ where
     fn part_1(&mut self) -> Result<String> {
         let mut result = 1;
         let mut grid = String::new();
-        let mut n = 0;
-        for line in self.reader.by_ref().lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                result *= solve(&grid, n);
-                grid.clear();
-                continue;
-            }
-
-            n = line.len();
-            grid.push_str(&line);
-        }
-
-        if !grid.is_empty() {
+        while let n = extract_grid(&mut self.reader, &mut grid)?
+            && n > 0
+        {
             result *= solve(&grid, n);
         }
 
@@ -291,20 +297,9 @@ where
     fn part_2(&mut self) -> Result<String> {
         let mut result = 1;
         let mut grid = String::new();
-        let mut n = 0;
-        for line in self.reader.by_ref().lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                result *= solve_parallel(&grid, n);
-                grid.clear();
-                continue;
-            }
-
-            n = line.len();
-            grid.push_str(&line);
-        }
-
-        if !grid.is_empty() {
+        while let n = extract_grid(&mut self.reader, &mut grid)?
+            && n > 0
+        {
             result *= solve_parallel(&grid, n);
         }
 
