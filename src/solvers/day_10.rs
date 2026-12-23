@@ -63,40 +63,32 @@ const CRYSTAL: u8 = b'#';
 const ROBOT: u8 = b'@';
 const SHELTER: u8 = b'S';
 
-fn get_locations(grid: &[String], target: u8) -> Vec<(usize, usize)> {
-    grid.iter()
+fn get_locations(grid: &str, target: u8) -> Vec<usize> {
+    grid.bytes()
         .enumerate()
-        .flat_map(|(i, row)| {
-            row.bytes()
-                .enumerate()
-                .filter(|&(_, b)| b == target)
-                .map(move |(j, _)| (i, j))
-        })
+        .filter(|&(_, c)| c == target)
+        .map(|(i, _)| i)
         .collect()
 }
 
-fn solve(grid: &[String]) -> i64 {
-    let m = grid.len();
-    let n = grid[0].len();
-
+fn solve(grid: &str, n: usize) -> i64 {
     let robots = get_locations(grid, ROBOT);
 
     let mut result = 0;
-    let mut visited = vec![vec![false; n]; m];
+    let mut visited = vec![false; grid.len()];
     for robot in robots {
         let mut steps = 0;
         let mut queue = VecDeque::from([robot]);
-        visited[robot.0][robot.1] = true;
+        visited[robot] = true;
         let mut done = false;
         while !done && !queue.is_empty() {
             steps += 1;
             for _ in 0..queue.len() {
-                let (i, j) = queue.pop_front().unwrap();
+                let i = queue.pop_front().unwrap();
 
-                for &[d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
+                for d_i in [1, n as isize, -1, -(n as isize)] {
                     let n_i = i.wrapping_add_signed(d_i);
-                    let n_j = j.wrapping_add_signed(d_j);
-                    let c = grid[n_i].as_bytes()[n_j];
+                    let c = grid.as_bytes()[n_i];
                     if c == CRYSTAL {
                         continue;
                     }
@@ -107,12 +99,12 @@ fn solve(grid: &[String]) -> i64 {
                         break;
                     }
 
-                    if visited[n_i][n_j] {
+                    if visited[n_i] {
                         continue;
                     }
 
-                    visited[n_i][n_j] = true;
-                    queue.push_back((n_i, n_j));
+                    visited[n_i] = true;
+                    queue.push_back(n_i);
                 }
             }
         }
@@ -121,9 +113,8 @@ fn solve(grid: &[String]) -> i64 {
     result
 }
 
-fn solve_parallel(grid: &[String]) -> i64 {
-    let m = grid.len();
-    let n = grid[0].len();
+fn solve_parallel(grid: &str, n: usize) -> i64 {
+    let m = grid.len() / n;
 
     let robots = get_locations(grid, ROBOT);
     let num_robots = robots.len();
@@ -132,14 +123,16 @@ fn solve_parallel(grid: &[String]) -> i64 {
     // All robots start in the top-left most position in a room. Every room in the same grid has the
     // same length and height. For the inputs, the state can safely encoded in a 128 bit number.
     // Since the first row is always blocked, the encoded state can have the row index offset by -1.
-    let room_width = robots[1].1 - robots[0].1;
+    let room_width = robots[1] - robots[0];
     let shift_amount = (room_width * (m - 1) - 1).ilog2() + 1;
     let mask = (1 << shift_amount) - 1;
     assert!(shift_amount * (num_robots as u32) <= u128::BITS);
-    let convert_coordinate_to_state = |coordinates: &Vec<(usize, usize)>| -> u128 {
+    let convert_coordinate_to_state = |coordinates: &Vec<usize>| -> u128 {
         let mut result = 0;
         let mut offset = n;
-        for (i, j) in coordinates.into_iter().rev() {
+        for flat_i in coordinates.into_iter().rev() {
+            let i = flat_i / n;
+            let j = flat_i % n;
             offset -= room_width;
             result <<= shift_amount;
             result |= ((i - 1) * room_width + j - offset) as u128;
@@ -147,7 +140,7 @@ fn solve_parallel(grid: &[String]) -> i64 {
 
         result
     };
-    let convert_state_to_coordinate = |mut state: u128| -> Vec<(usize, usize)> {
+    let convert_state_to_coordinate = |mut state: u128| -> Vec<usize> {
         let mut result = Vec::with_capacity(num_robots);
         let mut offset = 1;
         for _ in 0..num_robots {
@@ -155,7 +148,7 @@ fn solve_parallel(grid: &[String]) -> i64 {
             state >>= shift_amount;
             let i = robot_state / room_width + 1;
             let j = (robot_state % room_width) + offset;
-            result.push((i, j));
+            result.push(i * n + j);
             offset += room_width;
         }
 
@@ -165,31 +158,30 @@ fn solve_parallel(grid: &[String]) -> i64 {
     let initial_robot_state = convert_coordinate_to_state(&robots);
     let target_state = convert_coordinate_to_state(&shelters);
 
-    let mut distance_to_shelter = vec![vec![i64::MAX; n]; m];
-    let mut visited = vec![vec![false; n]; m];
+    let mut distance_to_shelter = vec![i64::MAX; grid.len()];
+    let mut visited = vec![false; grid.len()];
     for shelter in shelters {
         let mut steps = 0;
         let mut queue = VecDeque::from([shelter]);
-        visited[shelter.0][shelter.1] = true;
+        visited[shelter] = true;
         while !queue.is_empty() {
             for _ in 0..queue.len() {
-                let (i, j) = queue.pop_front().unwrap();
-                distance_to_shelter[i][j] = steps;
+                let i = queue.pop_front().unwrap();
+                distance_to_shelter[i] = steps;
 
-                for &[d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
+                for d_i in [1, n as isize, -1, -(n as isize)] {
                     let n_i = i.wrapping_add_signed(d_i);
-                    let n_j = j.wrapping_add_signed(d_j);
-                    let c = grid[n_i].as_bytes()[n_j];
+                    let c = grid.as_bytes()[n_i];
                     if c == CRYSTAL {
                         continue;
                     }
 
-                    if visited[n_i][n_j] {
+                    if visited[n_i] {
                         continue;
                     }
 
-                    visited[n_i][n_j] = true;
-                    queue.push_back((n_i, n_j));
+                    visited[n_i] = true;
+                    queue.push_back(n_i);
                 }
             }
 
@@ -197,10 +189,10 @@ fn solve_parallel(grid: &[String]) -> i64 {
         }
     }
 
-    let estimate_remaining_cost = |robots: &Vec<(usize, usize)>| -> i64 {
+    let estimate_remaining_cost = |robots: &Vec<usize>| -> i64 {
         robots
             .iter()
-            .map(|&(i, j)| distance_to_shelter[i][j])
+            .map(|&i| distance_to_shelter[i])
             .max()
             .unwrap()
     };
@@ -219,14 +211,13 @@ fn solve_parallel(grid: &[String]) -> i64 {
 
         let robots = convert_state_to_coordinate(state);
 
-        for &[d_i, d_j] in [0, -1, 0, 1, 0].array_windows() {
+        for d_i in [1, n as isize, -1, -(n as isize)] {
             let new_robots = robots
                 .iter()
-                .map(|&(i, j)| {
+                .map(|&i| {
                     let n_i = i.wrapping_add_signed(d_i);
-                    let n_j = j.wrapping_add_signed(d_j);
-                    let c = grid[n_i].as_bytes()[n_j];
-                    if c == CRYSTAL { (i, j) } else { (n_i, n_j) }
+                    let c = grid.as_bytes()[n_i];
+                    if c == CRYSTAL { i } else { n_i }
                 })
                 .collect::<Vec<_>>();
 
@@ -276,20 +267,22 @@ where
 
     fn part_1(&mut self) -> Result<String> {
         let mut result = 1;
-        let mut grid = Vec::new();
+        let mut grid = String::new();
+        let mut n = 0;
         for line in self.reader.by_ref().lines() {
             let line = line.map_err(InputFileError::from)?;
             if line.is_empty() {
-                result *= solve(&grid);
+                result *= solve(&grid, n);
                 grid.clear();
                 continue;
             }
 
-            grid.push(line);
+            n = line.len();
+            grid.push_str(&line);
         }
 
         if !grid.is_empty() {
-            result *= solve(&grid);
+            result *= solve(&grid, n);
         }
 
         Ok(result.to_string())
@@ -297,20 +290,22 @@ where
 
     fn part_2(&mut self) -> Result<String> {
         let mut result = 1;
-        let mut grid = Vec::new();
+        let mut grid = String::new();
+        let mut n = 0;
         for line in self.reader.by_ref().lines() {
             let line = line.map_err(InputFileError::from)?;
             if line.is_empty() {
-                result *= solve_parallel(&grid);
+                result *= solve_parallel(&grid, n);
                 grid.clear();
                 continue;
             }
 
-            grid.push(line);
+            n = line.len();
+            grid.push_str(&line);
         }
 
         if !grid.is_empty() {
-            result *= solve_parallel(&grid);
+            result *= solve_parallel(&grid, n);
         }
 
         Ok(result.to_string())
