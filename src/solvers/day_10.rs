@@ -67,14 +67,11 @@ fn extract_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileResul
     grid.clear();
 
     let mut n = 0;
-    for line in reader.lines() {
-        let line = line?;
-        if line.is_empty() {
-            return Ok(n);
+    while reader.read_line(grid)? > 1 {
+        grid.truncate(grid.trim_end().len());
+        if n == 0 {
+            n = grid.len();
         }
-
-        n = line.len();
-        grid.push_str(&line);
     }
 
     Ok(n)
