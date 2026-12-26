@@ -233,19 +233,18 @@ impl Interval {
         !self.does_not_overlap(other)
     }
 
-    fn union(self, other: Self) -> Vec<Self> {
+    fn union(mut self, mut other: Self) -> (Self, Option<Self>) {
         if self.overlaps(&other) {
-            vec![Self {
-                lower: self.lower.min(other.lower),
-                upper: self.upper.max(other.upper),
-            }]
-        } else {
-            if self.lower < other.lower {
-                vec![self, other]
-            } else {
-                vec![other, self]
-            }
+            self.lower = self.lower.min(other.lower);
+            self.upper = self.upper.max(other.upper);
+            return (self, None);
         }
+
+        if self.lower > other.lower {
+            std::mem::swap(&mut self, &mut other);
+        }
+
+        (self, Some(other))
     }
 }
 
@@ -416,8 +415,14 @@ where
 
             intervals.push(new_intervals.next().unwrap());
             for interval in new_intervals {
-                let current_interval = intervals.pop().unwrap();
-                intervals.extend(current_interval.union(interval));
+                if let Some(last_interval) = intervals.last_mut() {
+                    let (new_last_interval, new_interval) = last_interval.union(interval);
+                    *last_interval = new_last_interval;
+
+                    if let Some(new_interval) = new_interval {
+                        intervals.push(new_interval);
+                    }
+                }
             }
         }
 
