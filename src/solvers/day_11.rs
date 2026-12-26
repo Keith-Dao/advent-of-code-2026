@@ -403,10 +403,7 @@ where
                 }
             }
 
-            new_intervals = new_intervals
-                .into_iter()
-                .filter(|interval| interval.lower <= interval.upper)
-                .collect();
+            new_intervals.retain(|interval| interval.lower <= interval.upper);
 
             new_intervals.sort_by_key(|interval| (interval.upper, interval.lower));
 
