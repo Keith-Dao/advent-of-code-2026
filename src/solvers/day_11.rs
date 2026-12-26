@@ -4,6 +4,131 @@ use super::{InputFileError, InputFileResult, Result};
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::{Add, Sub};
 
+enum Variable {
+    Constant(i64),
+    Accumulator,
+}
+
+impl Variable {
+    fn evaluate(&self, accumulator: i64) -> i64 {
+        match self {
+            Self::Constant(x) => *x,
+            Self::Accumulator => accumulator,
+        }
+    }
+}
+
+impl TryFrom<&str> for Variable {
+    type Error = InputFileError;
+    fn try_from(value: &str) -> InputFileResult<Self> {
+        match value {
+            "acc" => Ok(Self::Accumulator),
+            _ => Ok(Self::Constant(value.parse()?)),
+        }
+    }
+}
+
+enum Operator {
+    Add,
+    Sub,
+}
+
+impl Operator {
+    fn evaluate(&self, lhs: i64, rhs: i64) -> i64 {
+        match self {
+            Self::Add => lhs + rhs,
+            Self::Sub => lhs - rhs,
+        }
+    }
+}
+
+impl TryFrom<&str> for Operator {
+    type Error = InputFileError;
+    fn try_from(value: &str) -> InputFileResult<Self> {
+        match value {
+            "+" => Ok(Self::Add),
+            "-" => Ok(Self::Sub),
+            _ => Err(InputFileError::InvalidInput(
+                "Invalid operator.".to_string(),
+            )),
+        }
+    }
+}
+
+enum Comparison {
+    Greater,
+    Lesser,
+}
+
+impl Comparison {
+    fn evalulate(&self, lhs: i64, rhs: i64) -> bool {
+        match self {
+            Self::Greater => lhs > rhs,
+            Self::Lesser => lhs < rhs,
+        }
+    }
+}
+
+impl TryFrom<&str> for Comparison {
+    type Error = InputFileError;
+    fn try_from(value: &str) -> InputFileResult<Self> {
+        match value {
+            ">" => Ok(Self::Greater),
+            "<" => Ok(Self::Lesser),
+            _ => Err(InputFileError::InvalidInput(
+                "Invalid operator.".to_string(),
+            )),
+        }
+    }
+}
+
+struct Statement {
+    operation: (Variable, Operator, Variable),
+    conditional: Option<(Variable, Comparison, Variable)>,
+}
+
+impl TryFrom<&str> for Statement {
+    type Error = InputFileError;
+
+    fn try_from(value: &str) -> InputFileResult<Self> {
+        let tokens = value
+            .split_once('=')
+            .unwrap()
+            .1
+            .split_whitespace()
+            .collect::<Vec<_>>();
+
+        let operation = (
+            tokens[0].try_into()?,
+            tokens[1].try_into()?,
+            tokens[2].try_into()?,
+        );
+
+        let conditional = if tokens.len() == 3 {
+            None
+        } else {
+            Some((
+                tokens[4].try_into()?,
+                tokens[5].try_into()?,
+                tokens[6].try_into()?,
+            ))
+        };
+
+        Ok(Self {
+            operation,
+            conditional,
+        })
+    }
+}
+
+impl TryFrom<String> for Statement {
+    type Error = InputFileError;
+
+    fn try_from(value: String) -> InputFileResult<Self> {
+        Statement::try_from(value.as_str())
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 struct Interval {
     lower: i64,
@@ -116,45 +241,21 @@ where
                 continue;
             }
 
-            let tokens = line
-                .split_once('=')
-                .unwrap()
-                .1
-                .split_whitespace()
-                .collect::<Vec<_>>();
+            let statement = Statement::try_from(line)?;
 
-            let x = if tokens[0] == "acc" {
-                result
+            let x = statement.operation.0.evaluate(result);
+            let y = statement.operation.2.evaluate(result);
+
+            let apply = if let Some(conditional) = statement.conditional {
+                let x = conditional.0.evaluate(result);
+                let y = conditional.2.evaluate(result);
+                conditional.1.evalulate(x, y)
             } else {
-                tokens[0].parse::<i64>().map_err(InputFileError::from)?
-            };
-
-            let y = if tokens[2] == "acc" {
-                result
-            } else {
-                tokens[2].parse::<i64>().map_err(InputFileError::from)?
-            };
-
-            let apply = if tokens.len() == 3 {
                 true
-            } else {
-                let x = if tokens[4] == "acc" {
-                    result
-                } else {
-                    tokens[4].parse::<i64>().map_err(InputFileError::from)?
-                };
-
-                let y = if tokens[6] == "acc" {
-                    result
-                } else {
-                    tokens[6].parse::<i64>().map_err(InputFileError::from)?
-                };
-
-                if tokens[5] == "<" { x < y } else { x > y }
             };
 
             if apply {
-                result = if tokens[1] == "-" { x - y } else { x + y };
+                result = statement.operation.1.evaluate(x, y);
             };
         }
 
@@ -162,7 +263,7 @@ where
     }
 
     fn part_2(&mut self) -> Result<String> {
-        let mut lines = vec![];
+        let mut statements = vec![];
 
         for line in self.reader.by_ref().lines() {
             let line = line.map_err(InputFileError::from)?;
@@ -170,37 +271,28 @@ where
                 continue;
             }
 
-            lines.push(line);
+            statements.push(Statement::try_from(line)?);
         }
 
         let mut intervals = vec![Interval::new().with_lower(2026).with_upper(2026)];
-        for line in lines.into_iter().rev() {
-            let tokens = line
-                .split_once('=')
-                .unwrap()
-                .1
-                .split_whitespace()
-                .collect::<Vec<_>>();
-
+        for statement in statements.into_iter().rev() {
             let mut new_intervals = vec![];
 
-            match tokens[..=2] {
-                ["acc", "+", x] | [x, "+", "acc"] => {
-                    let x = x.parse::<i64>().map_err(InputFileError::from)?;
+            match statement.operation {
+                (Variable::Accumulator, Operator::Add, Variable::Constant(x))
+                | (Variable::Constant(x), Operator::Add, Variable::Accumulator) => {
                     let constraint = Interval { lower: x, upper: x };
                     for &interval in &intervals {
                         new_intervals.push(interval - constraint);
                     }
                 }
-                ["acc", "-", x] => {
-                    let x = x.parse::<i64>().map_err(InputFileError::from)?;
+                (Variable::Accumulator, Operator::Sub, Variable::Constant(x)) => {
                     let constraint = Interval { lower: x, upper: x };
                     for &interval in &intervals {
                         new_intervals.push(interval + constraint);
                     }
                 }
-                [x, "-", "acc"] => {
-                    let x = x.parse::<i64>().map_err(InputFileError::from)?;
+                (Variable::Constant(x), Operator::Sub, Variable::Accumulator) => {
                     let constraint = Interval { lower: x, upper: x };
                     for &interval in &intervals {
                         new_intervals.push(constraint - interval);
@@ -209,14 +301,12 @@ where
                 _ => panic!("Invalid state"),
             }
 
-            if tokens.len() > 3 {
-                let new_candidate_constraint = match (tokens[5], tokens[6]) {
-                    (">", x) => {
-                        let x = x.parse::<i64>().map_err(InputFileError::from)?;
+            if let Some(conditional) = statement.conditional {
+                let new_candidate_constraint = match conditional {
+                    (_, Comparison::Greater, Variable::Constant(x)) => {
                         Interval::new().with_lower(x + 1)
                     }
-                    ("<", x) => {
-                        let x = x.parse::<i64>().map_err(InputFileError::from)?;
+                    (_, Comparison::Lesser, Variable::Constant(x)) => {
                         Interval::new().with_upper(x - 1)
                     }
                     _ => panic!("Invalid state"),
@@ -226,15 +316,11 @@ where
                     *interval = (*interval).merge(new_candidate_constraint);
                 }
 
-                let old_candidate_constraint = match (tokens[5], tokens[6]) {
-                    (">", x) => {
-                        let x = x.parse::<i64>().map_err(InputFileError::from)?;
+                let old_candidate_constraint = match conditional {
+                    (_, Comparison::Greater, Variable::Constant(x)) => {
                         Interval::new().with_upper(x)
                     }
-                    ("<", x) => {
-                        let x = x.parse::<i64>().map_err(InputFileError::from)?;
-                        Interval::new().with_lower(x)
-                    }
+                    (_, Comparison::Lesser, Variable::Constant(x)) => Interval::new().with_lower(x),
                     _ => panic!("Invalid state"),
                 };
 
