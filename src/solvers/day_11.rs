@@ -330,8 +330,9 @@ where
         }
 
         let mut intervals = vec![Interval::new().with_lower(2026).with_upper(2026)];
+        let mut new_intervals = vec![];
         for statement in statements.into_iter().rev() {
-            let mut new_intervals = vec![];
+            new_intervals.clear();
 
             match statement.operation {
                 Operation {
@@ -407,7 +408,7 @@ where
 
             new_intervals.sort_by_key(|interval| (interval.upper, interval.lower));
 
-            let mut new_intervals = new_intervals.into_iter();
+            let mut new_intervals = new_intervals.iter().copied();
             intervals.clear();
 
             intervals.push(new_intervals.next().unwrap());
