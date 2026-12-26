@@ -164,7 +164,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
     let shift_amount = (room_width * (m - 1) - 1).ilog2() + 1;
     let mask = (1 << shift_amount) - 1;
     assert!(shift_amount * (num_robots as u32) <= u128::BITS);
-    let convert_coordinate_to_state = |coordinates: &Vec<usize>| -> u128 {
+    let convert_coordinate_to_state = |coordinates: &[usize]| -> u128 {
         let mut result = 0;
         let mut offset = n;
         for flat_i in coordinates.into_iter().rev() {
@@ -226,7 +226,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
         }
     }
 
-    let estimate_remaining_cost = |robots: &Vec<usize>| -> i64 {
+    let estimate_remaining_cost = |robots: &[usize]| -> i64 {
         robots
             .iter()
             .map(|&i| distance_to_shelter[i])
