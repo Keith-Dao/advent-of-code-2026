@@ -247,6 +247,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
         }
 
         let robots = convert_state_to_coordinate(state);
+        let steps = steps + 1;
 
         for d_i in get_direction_changes(n) {
             let new_robots = robots
@@ -258,21 +259,21 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
                 })
                 .collect::<Vec<_>>();
 
-            let new_cost = steps + 1 + estimate_remaining_cost(&new_robots);
+            let new_cost = steps + estimate_remaining_cost(&new_robots);
             let new_state = convert_coordinate_to_state(&new_robots);
             match visited.entry(new_state) {
                 Entry::Occupied(mut entry) => {
-                    if *entry.get() <= new_cost {
+                    if *entry.get() <= steps {
                         continue;
                     }
 
-                    *entry.get_mut() = new_cost;
+                    *entry.get_mut() = steps;
                 }
                 Entry::Vacant(entry) => {
-                    entry.insert(new_cost);
+                    entry.insert(steps);
                 }
             }
-            heap.push(Reverse((new_cost, steps + 1, new_state)));
+            heap.push(Reverse((new_cost, steps, new_state)));
         }
     }
 
