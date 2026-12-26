@@ -120,7 +120,7 @@ fn solve_part_1(grid: &str, n: usize) -> i64 {
         while !done && !queue.is_empty() {
             steps += 1;
             for _ in 0..queue.len() {
-                let i = queue.pop_front().unwrap();
+                let i = queue.pop_front().expect("Length is checked in loop.");
 
                 for d_i in get_direction_changes(n) {
                     let n_i = i.wrapping_add_signed(d_i);
@@ -203,7 +203,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
         visited[shelter] = true;
         while !queue.is_empty() {
             for _ in 0..queue.len() {
-                let i = queue.pop_front().unwrap();
+                let i = queue.pop_front().expect("Length is checked in loop.");
                 distance_to_shelter[i] = steps;
 
                 for d_i in get_direction_changes(n) {
@@ -231,7 +231,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
             .iter()
             .map(|&i| distance_to_shelter[i])
             .max()
-            .unwrap()
+            .expect("There is at least one robot.")
     };
 
     let mut visited = U128HashMap::default();
