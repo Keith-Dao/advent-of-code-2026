@@ -174,7 +174,6 @@ where
         }
 
         let mut intervals = vec![Interval::new().with_lower(2026).with_upper(2026)];
-        let mut count = 0;
         for line in lines.into_iter().rev() {
             let tokens = line
                 .split_once('=')
