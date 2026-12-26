@@ -225,16 +225,16 @@ impl Interval {
         }
     }
 
-    fn does_not_overlap(&self, other: &Self) -> bool {
+    fn does_not_overlap(&self, other: Self) -> bool {
         self.upper + 1 < other.lower || other.upper + 1 < self.lower
     }
 
-    fn overlaps(&self, other: &Self) -> bool {
+    fn overlaps(&self, other: Self) -> bool {
         !self.does_not_overlap(other)
     }
 
     fn union(mut self, mut other: Self) -> (Self, Option<Self>) {
-        if self.overlaps(&other) {
+        if self.overlaps(other) {
             self.lower = self.lower.min(other.lower);
             self.upper = self.upper.max(other.upper);
             return (self, None);
