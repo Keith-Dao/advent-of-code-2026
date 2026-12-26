@@ -12,7 +12,7 @@ mod hash {
     use std::collections::HashMap;
     use std::hash::{BuildHasher, Hasher};
 
-    /// A simple hash for u64.
+    /// A simple hash for u128.
     pub(super) struct U128Hasher {
         state: u64,
     }
@@ -43,7 +43,7 @@ mod hash {
         }
     }
 
-    /// The builder for the simple u64 hasher.
+    /// The builder for the simple u128 hasher.
     #[derive(Default)]
     pub(super) struct BuildU128Hasher;
 
@@ -55,14 +55,28 @@ mod hash {
         }
     }
 
-    /// The type alias for a hashmap using the simple u64 hasher.
+    /// The type alias for a hashmap using the simple u128 hasher.
     pub(super) type U128HashMap<V> = HashMap<u128, V, BuildU128Hasher>;
 }
 
+/// The crystal byte.
 const CRYSTAL: u8 = b'#';
+/// The robot byte.
 const ROBOT: u8 = b'@';
+/// The shelter byte.
 const SHELTER: u8 = b'S';
 
+/// Extracts the next grid from the input as a flattened string, returning the row length for the
+/// grid.
+///
+/// Assumptions:
+///
+/// Assumes that each grid is separated by exactly one empty new line.
+///
+/// Errors:
+///
+/// Returns `Err` if:
+/// - The file does not exist or could not be read.
 fn extract_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileResult<usize> {
     grid.clear();
 
@@ -77,7 +91,8 @@ fn extract_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileResul
     Ok(n)
 }
 
-fn get_locations(grid: &str, target: u8) -> Vec<usize> {
+/// Extracts all locations for the target byte in the flattened grid.
+fn get_all_locations_of(grid: &str, target: u8) -> Vec<usize> {
     grid.bytes()
         .enumerate()
         .filter(|&(_, c)| c == target)
@@ -85,13 +100,15 @@ fn get_locations(grid: &str, target: u8) -> Vec<usize> {
         .collect()
 }
 
+/// Gets all adjacent direction changes for a flattened grid.
 fn get_direction_changes(n: usize) -> [isize; 4] {
     let n = n as isize;
     [1, -1, n, -n]
 }
 
-fn solve(grid: &str, n: usize) -> i64 {
-    let robots = get_locations(grid, ROBOT);
+/// Solve one grid of part 1.
+fn solve_part_1(grid: &str, n: usize) -> i64 {
+    let robots = get_all_locations_of(grid, ROBOT);
 
     let mut result = 0;
     let mut visited = vec![false; grid.len()];
@@ -132,12 +149,13 @@ fn solve(grid: &str, n: usize) -> i64 {
     result
 }
 
-fn solve_parallel(grid: &str, n: usize) -> i64 {
+/// Solve one grid of part 2.
+fn solve_part_2(grid: &str, n: usize) -> i64 {
     let m = grid.len() / n;
 
-    let robots = get_locations(grid, ROBOT);
+    let robots = get_all_locations_of(grid, ROBOT);
     let num_robots = robots.len();
-    let shelters = get_locations(grid, SHELTER);
+    let shelters = get_all_locations_of(grid, SHELTER);
 
     // All robots start in the top-left most position in a room. Every room in the same grid has the
     // same length and height. For the inputs, the state can safely encoded in a 128 bit number.
@@ -290,7 +308,7 @@ where
         while let n = extract_grid(&mut self.reader, &mut grid)?
             && n > 0
         {
-            result *= solve(&grid, n);
+            result *= solve_part_1(&grid, n);
         }
 
         Ok(result.to_string())
@@ -302,7 +320,7 @@ where
         while let n = extract_grid(&mut self.reader, &mut grid)?
             && n > 0
         {
-            result *= solve_parallel(&grid, n);
+            result *= solve_part_2(&grid, n);
         }
 
         Ok(result.to_string())
