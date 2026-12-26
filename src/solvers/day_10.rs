@@ -85,6 +85,11 @@ fn get_locations(grid: &str, target: u8) -> Vec<usize> {
         .collect()
 }
 
+fn get_direction_changes(n: usize) -> [isize; 4] {
+    let n = n as isize;
+    [1, -1, n, -n]
+}
+
 fn solve(grid: &str, n: usize) -> i64 {
     let robots = get_locations(grid, ROBOT);
 
@@ -100,7 +105,7 @@ fn solve(grid: &str, n: usize) -> i64 {
             for _ in 0..queue.len() {
                 let i = queue.pop_front().unwrap();
 
-                for d_i in [1, n as isize, -1, -(n as isize)] {
+                for d_i in get_direction_changes(n) {
                     let n_i = i.wrapping_add_signed(d_i);
                     let c = grid.as_bytes()[n_i];
                     if c == CRYSTAL {
@@ -183,7 +188,7 @@ fn solve_parallel(grid: &str, n: usize) -> i64 {
                 let i = queue.pop_front().unwrap();
                 distance_to_shelter[i] = steps;
 
-                for d_i in [1, n as isize, -1, -(n as isize)] {
+                for d_i in get_direction_changes(n) {
                     let n_i = i.wrapping_add_signed(d_i);
                     let c = grid.as_bytes()[n_i];
                     if c == CRYSTAL {
@@ -225,7 +230,7 @@ fn solve_parallel(grid: &str, n: usize) -> i64 {
 
         let robots = convert_state_to_coordinate(state);
 
-        for d_i in [1, n as isize, -1, -(n as isize)] {
+        for d_i in get_direction_changes(n) {
             let new_robots = robots
                 .iter()
                 .map(|&i| {
