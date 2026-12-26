@@ -66,7 +66,7 @@ const ROBOT: u8 = b'@';
 /// The shelter byte.
 const SHELTER: u8 = b'S';
 
-/// Extracts the next grid from the input as a flattened string, returning the row length for the
+/// Loads the next grid from the input as a flattened string, returning the row length for the
 /// grid.
 ///
 /// Assumptions:
@@ -77,22 +77,22 @@ const SHELTER: u8 = b'S';
 ///
 /// Returns `Err` if:
 /// - The file does not exist or could not be read.
-fn extract_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileResult<usize> {
+fn load_next_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileResult<usize> {
     grid.clear();
 
-    let mut n = 0;
+    let mut row_length = 0;
     while reader.read_line(grid)? > 1 {
         grid.truncate(grid.trim_end().len());
-        if n == 0 {
-            n = grid.len();
+        if row_length == 0 {
+            row_length = grid.len();
         }
     }
 
-    Ok(n)
+    Ok(row_length)
 }
 
 /// Extracts all locations for the target byte in the flattened grid.
-fn get_all_locations_of(grid: &str, target: u8) -> Vec<usize> {
+fn find_all_locations_of(grid: &str, target: u8) -> Vec<usize> {
     grid.bytes()
         .enumerate()
         .filter(|&(_, c)| c == target)
@@ -101,14 +101,14 @@ fn get_all_locations_of(grid: &str, target: u8) -> Vec<usize> {
 }
 
 /// Gets all adjacent direction changes for a flattened grid.
-fn get_direction_changes(n: usize) -> [isize; 4] {
-    let n = n as isize;
+fn get_direction_changes(row_length: usize) -> [isize; 4] {
+    let n = row_length as isize;
     [1, -1, n, -n]
 }
 
 /// Solve one grid of part 1.
-fn solve_part_1(grid: &str, n: usize) -> i64 {
-    let robots = get_all_locations_of(grid, ROBOT);
+fn solve_part_1(grid: &str, row_length: usize) -> i64 {
+    let robots = find_all_locations_of(grid, ROBOT);
 
     let mut result = 0;
     let mut visited = vec![false; grid.len()];
@@ -122,7 +122,7 @@ fn solve_part_1(grid: &str, n: usize) -> i64 {
             for _ in 0..queue.len() {
                 let i = queue.pop_front().expect("Length is checked in loop.");
 
-                for d_i in get_direction_changes(n) {
+                for d_i in get_direction_changes(row_length) {
                     let n_i = i.wrapping_add_signed(d_i);
                     let c = grid.as_bytes()[n_i];
                     if c == CRYSTAL {
@@ -150,26 +150,26 @@ fn solve_part_1(grid: &str, n: usize) -> i64 {
 }
 
 /// Solve one grid of part 2.
-fn solve_part_2(grid: &str, n: usize) -> i64 {
-    let m = grid.len() / n;
+fn solve_part_2(grid: &str, row_length: usize) -> i64 {
+    let num_rows = grid.len() / row_length;
 
-    let robots = get_all_locations_of(grid, ROBOT);
+    let robots = find_all_locations_of(grid, ROBOT);
     let num_robots = robots.len();
-    let shelters = get_all_locations_of(grid, SHELTER);
+    let shelters = find_all_locations_of(grid, SHELTER);
 
     // All robots start in the top-left most position in a room. Every room in the same grid has the
     // same length and height. For the inputs, the state can safely encoded in a 128 bit number.
     // Since the first row is always blocked, the encoded state can have the row index offset by -1.
     let room_width = robots[1] - robots[0];
-    let shift_amount = (room_width * (m - 1) - 1).ilog2() + 1;
+    let shift_amount = (room_width * (num_rows - 1) - 1).ilog2() + 1;
     let mask = (1 << shift_amount) - 1;
     assert!(shift_amount * (num_robots as u32) <= u128::BITS);
     let convert_coordinate_to_state = |coordinates: &[usize]| -> u128 {
         let mut result = 0;
-        let mut offset = n;
+        let mut offset = row_length;
         for flat_i in coordinates.into_iter().rev() {
-            let i = flat_i / n;
-            let j = flat_i % n;
+            let i = flat_i / row_length;
+            let j = flat_i % row_length;
             offset -= room_width;
             result <<= shift_amount;
             result |= ((i - 1) * room_width + j - offset) as u128;
@@ -185,7 +185,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
             state >>= shift_amount;
             let i = robot_state / room_width + 1;
             let j = (robot_state % room_width) + offset;
-            result.push(i * n + j);
+            result.push(i * row_length + j);
             offset += room_width;
         }
 
@@ -206,7 +206,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
                 let i = queue.pop_front().expect("Length is checked in loop.");
                 distance_to_shelter[i] = steps;
 
-                for d_i in get_direction_changes(n) {
+                for d_i in get_direction_changes(row_length) {
                     let n_i = i.wrapping_add_signed(d_i);
                     let c = grid.as_bytes()[n_i];
                     if c == CRYSTAL {
@@ -249,7 +249,7 @@ fn solve_part_2(grid: &str, n: usize) -> i64 {
         let robots = convert_state_to_coordinate(state);
         let steps = steps + 1;
 
-        for d_i in get_direction_changes(n) {
+        for d_i in get_direction_changes(row_length) {
             let new_robots = robots
                 .iter()
                 .map(|&i| {
@@ -306,7 +306,7 @@ where
     fn part_1(&mut self) -> Result<String> {
         let mut result = 1;
         let mut grid = String::new();
-        while let n = extract_grid(&mut self.reader, &mut grid)?
+        while let n = load_next_grid(&mut self.reader, &mut grid)?
             && n > 0
         {
             result *= solve_part_1(&grid, n);
@@ -318,7 +318,7 @@ where
     fn part_2(&mut self) -> Result<String> {
         let mut result = 1;
         let mut grid = String::new();
-        while let n = extract_grid(&mut self.reader, &mut grid)?
+        while let n = load_next_grid(&mut self.reader, &mut grid)?
             && n > 0
         {
             result *= solve_part_2(&grid, n);
