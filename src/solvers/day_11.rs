@@ -4,12 +4,12 @@ use super::{InputFileError, InputFileResult, Result};
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::{Add, Sub};
 
-enum Variable {
+enum Value {
     Constant(i64),
     Accumulator,
 }
 
-impl Variable {
+impl Value {
     fn evaluate(&self, accumulator: i64) -> i64 {
         match self {
             Self::Constant(x) => *x,
@@ -25,7 +25,7 @@ impl Variable {
     }
 }
 
-impl TryFrom<&str> for Variable {
+impl TryFrom<&str> for Value {
     type Error = InputFileError;
     fn try_from(value: &str) -> InputFileResult<Self> {
         match value {
@@ -96,7 +96,7 @@ struct Operation {
 }
 
 impl Operation {
-    fn new(lhs: Variable, operator: Operator, rhs: Variable) -> Self {
+    fn new(lhs: Value, operator: Operator, rhs: Value) -> Self {
         let is_accumulator_lhs = lhs.is_accumulator();
         Self {
             constant: (if is_accumulator_lhs { rhs } else { lhs }).evaluate(0),
@@ -123,7 +123,7 @@ struct Conditional {
 }
 
 impl Conditional {
-    fn new(lhs: Variable, comparison: Comparison, rhs: Variable) -> Self {
+    fn new(lhs: Value, comparison: Comparison, rhs: Value) -> Self {
         let is_accumulator_lhs = lhs.is_accumulator();
         Self {
             constant: (if is_accumulator_lhs { rhs } else { lhs }).evaluate(0),
