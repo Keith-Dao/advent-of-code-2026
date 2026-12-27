@@ -204,6 +204,13 @@ impl Interval {
         }
     }
 
+    fn at_value(value: i64) -> Self {
+        Self {
+            lower: value,
+            upper: value,
+        }
+    }
+
     fn with_lower(self, lower: i64) -> Self {
         Self {
             lower,
@@ -329,7 +336,7 @@ where
             statements.push(Statement::try_from(line)?);
         }
 
-        let mut intervals = vec![Interval::new().with_lower(2026).with_upper(2026)];
+        let mut intervals = vec![Interval::at_value(2026)];
         let mut new_intervals = vec![];
         for statement in statements.into_iter().rev() {
             new_intervals.clear();
@@ -340,7 +347,7 @@ where
                     operator: Operator::Add,
                     is_accumulator_lhs: _,
                 } => {
-                    let constraint = Interval { lower: x, upper: x };
+                    let constraint = Interval::at_value(x);
                     for &interval in &intervals {
                         new_intervals.push(interval - constraint);
                     }
@@ -350,7 +357,7 @@ where
                     operator: Operator::Sub,
                     is_accumulator_lhs: true,
                 } => {
-                    let constraint = Interval { lower: x, upper: x };
+                    let constraint = Interval::at_value(x);
                     for &interval in &intervals {
                         new_intervals.push(interval + constraint);
                     }
@@ -360,7 +367,7 @@ where
                     operator: Operator::Sub,
                     is_accumulator_lhs: false,
                 } => {
-                    let constraint = Interval { lower: x, upper: x };
+                    let constraint = Interval::at_value(x);
                     for &interval in &intervals {
                         new_intervals.push(constraint - interval);
                     }
