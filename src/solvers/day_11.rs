@@ -355,9 +355,11 @@ where
                     } => Interval::new().with_lower(x),
                 };
 
-                for &interval in &intervals {
-                    new_intervals.push(interval.merge(old_candidate_constraint));
-                }
+                new_intervals.extend(
+                    intervals
+                        .iter()
+                        .map(|&interval| interval.merge(old_candidate_constraint)),
+                );
 
                 match conditional {
                     Conditional {
