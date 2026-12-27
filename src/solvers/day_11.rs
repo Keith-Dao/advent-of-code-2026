@@ -341,58 +341,7 @@ where
         for statement in statements.into_iter().rev() {
             new_intervals.clear();
 
-            match statement.operation {
-                Operation {
-                    constant: x,
-                    operator: Operator::Add,
-                    is_accumulator_lhs: _,
-                } => {
-                    let constraint = Interval::at_value(x);
-                    for &interval in &intervals {
-                        new_intervals.push(interval - constraint);
-                    }
-                }
-                Operation {
-                    constant: x,
-                    operator: Operator::Sub,
-                    is_accumulator_lhs: true,
-                } => {
-                    let constraint = Interval::at_value(x);
-                    for &interval in &intervals {
-                        new_intervals.push(interval + constraint);
-                    }
-                }
-                Operation {
-                    constant: x,
-                    operator: Operator::Sub,
-                    is_accumulator_lhs: false,
-                } => {
-                    let constraint = Interval::at_value(x);
-                    for &interval in &intervals {
-                        new_intervals.push(constraint - interval);
-                    }
-                }
-            }
-
-            if let Some(conditional) = statement.conditional {
-                let new_candidate_constraint = match conditional {
-                    Conditional {
-                        constant: x,
-                        comparison: Comparison::Greater,
-                        is_accumulator_lhs: _,
-                    } => Interval::new().with_lower(x + 1),
-
-                    Conditional {
-                        constant: x,
-                        comparison: Comparison::Lesser,
-                        is_accumulator_lhs: _,
-                    } => Interval::new().with_upper(x - 1),
-                };
-
-                for interval in new_intervals.iter_mut() {
-                    *interval = (*interval).merge(new_candidate_constraint);
-                }
-
+            let new_candidate_constraint = if let Some(conditional) = statement.conditional {
                 let old_candidate_constraint = match conditional {
                     Conditional {
                         constant: x,
@@ -409,7 +358,62 @@ where
                 for &interval in &intervals {
                     new_intervals.push(interval.merge(old_candidate_constraint));
                 }
-            }
+
+                match conditional {
+                    Conditional {
+                        constant: x,
+                        comparison: Comparison::Greater,
+                        is_accumulator_lhs: _,
+                    } => Interval::new().with_lower(x + 1),
+
+                    Conditional {
+                        constant: x,
+                        comparison: Comparison::Lesser,
+                        is_accumulator_lhs: _,
+                    } => Interval::new().with_upper(x - 1),
+                }
+            } else {
+                Interval::new()
+            };
+
+            match statement.operation {
+                Operation {
+                    constant: x,
+                    operator: Operator::Add,
+                    is_accumulator_lhs: _,
+                } => {
+                    let constraint = Interval::at_value(x);
+                    new_intervals.extend(
+                        intervals.iter().map(|&interval| {
+                            (interval - constraint).merge(new_candidate_constraint)
+                        }),
+                    );
+                }
+                Operation {
+                    constant: x,
+                    operator: Operator::Sub,
+                    is_accumulator_lhs: true,
+                } => {
+                    let constraint = Interval::at_value(x);
+                    new_intervals.extend(
+                        intervals.iter().map(|&interval| {
+                            (interval + constraint).merge(new_candidate_constraint)
+                        }),
+                    );
+                }
+                Operation {
+                    constant: x,
+                    operator: Operator::Sub,
+                    is_accumulator_lhs: false,
+                } => {
+                    let constraint = Interval::at_value(x);
+                    new_intervals.extend(
+                        intervals.iter().map(|&interval| {
+                            (constraint - interval).merge(new_candidate_constraint)
+                        }),
+                    );
+                }
+            };
 
             new_intervals.retain(|interval| interval.lower <= interval.upper);
 
