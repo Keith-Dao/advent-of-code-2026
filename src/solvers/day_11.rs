@@ -1,192 +1,197 @@
 //! The day 11 solver.
 
 use super::{InputFileError, InputFileResult, Result};
+use parser::{Comparison, Conditional, Operation, Operator, Statement};
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::{Add, Sub};
 
-enum Value {
-    Constant(i64),
-    Accumulator,
-}
+mod parser {
+    use super::{InputFileError, InputFileResult};
 
-impl Value {
-    fn evaluate(&self, accumulator: i64) -> i64 {
-        match self {
-            Self::Constant(x) => *x,
-            Self::Accumulator => accumulator,
+    pub(super) enum Value {
+        Constant(i64),
+        Accumulator,
+    }
+
+    impl Value {
+        pub(super) fn evaluate(&self, accumulator: i64) -> i64 {
+            match self {
+                Self::Constant(x) => *x,
+                Self::Accumulator => accumulator,
+            }
+        }
+
+        pub(super) fn is_accumulator(&self) -> bool {
+            match self {
+                Self::Accumulator => true,
+                _ => false,
+            }
         }
     }
 
-    fn is_accumulator(&self) -> bool {
-        match self {
-            Self::Accumulator => true,
-            _ => false,
-        }
-    }
-}
-
-impl TryFrom<&str> for Value {
-    type Error = InputFileError;
-    fn try_from(value: &str) -> InputFileResult<Self> {
-        match value {
-            "acc" => Ok(Self::Accumulator),
-            _ => Ok(Self::Constant(value.parse()?)),
-        }
-    }
-}
-
-enum Operator {
-    Add,
-    Sub,
-}
-
-impl Operator {
-    fn evaluate(&self, lhs: i64, rhs: i64) -> i64 {
-        match self {
-            Self::Add => lhs + rhs,
-            Self::Sub => lhs - rhs,
-        }
-    }
-}
-
-impl TryFrom<&str> for Operator {
-    type Error = InputFileError;
-    fn try_from(value: &str) -> InputFileResult<Self> {
-        match value {
-            "+" => Ok(Self::Add),
-            "-" => Ok(Self::Sub),
-            _ => Err(InputFileError::InvalidInput(
-                "Invalid operator.".to_string(),
-            )),
-        }
-    }
-}
-
-enum Comparison {
-    Greater,
-    Lesser,
-}
-
-impl Comparison {
-    fn evaluate(&self, lhs: i64, rhs: i64) -> bool {
-        match self {
-            Self::Greater => lhs > rhs,
-            Self::Lesser => lhs < rhs,
-        }
-    }
-}
-
-impl TryFrom<&str> for Comparison {
-    type Error = InputFileError;
-    fn try_from(value: &str) -> InputFileResult<Self> {
-        match value {
-            ">" => Ok(Self::Greater),
-            "<" => Ok(Self::Lesser),
-            _ => Err(InputFileError::InvalidInput(
-                "Invalid operator.".to_string(),
-            )),
-        }
-    }
-}
-
-struct Operation {
-    constant: i64,
-    operator: Operator,
-    is_accumulator_lhs: bool,
-}
-
-impl Operation {
-    fn new(lhs: Value, operator: Operator, rhs: Value) -> Self {
-        let is_accumulator_lhs = lhs.is_accumulator();
-        Self {
-            constant: (if is_accumulator_lhs { rhs } else { lhs }).evaluate(0),
-            operator,
-            is_accumulator_lhs,
+    impl TryFrom<&str> for Value {
+        type Error = InputFileError;
+        fn try_from(value: &str) -> InputFileResult<Self> {
+            match value {
+                "acc" => Ok(Self::Accumulator),
+                _ => Ok(Self::Constant(value.parse()?)),
+            }
         }
     }
 
-    fn evaluate(&self, accumulator: i64) -> i64 {
-        let (lhs, rhs) = if self.is_accumulator_lhs {
-            (accumulator, self.constant)
-        } else {
-            (self.constant, accumulator)
-        };
-
-        self.operator.evaluate(lhs, rhs)
+    pub(super) enum Operator {
+        Add,
+        Sub,
     }
-}
 
-struct Conditional {
-    constant: i64,
-    comparison: Comparison,
-    is_accumulator_lhs: bool,
-}
-
-impl Conditional {
-    fn new(lhs: Value, comparison: Comparison, rhs: Value) -> Self {
-        let is_accumulator_lhs = lhs.is_accumulator();
-        Self {
-            constant: (if is_accumulator_lhs { rhs } else { lhs }).evaluate(0),
-            comparison,
-            is_accumulator_lhs,
+    impl Operator {
+        pub(super) fn evaluate(&self, lhs: i64, rhs: i64) -> i64 {
+            match self {
+                Self::Add => lhs + rhs,
+                Self::Sub => lhs - rhs,
+            }
         }
     }
 
-    fn evaluate(&self, accumulator: i64) -> bool {
-        let (lhs, rhs) = if self.is_accumulator_lhs {
-            (accumulator, self.constant)
-        } else {
-            (self.constant, accumulator)
-        };
-
-        self.comparison.evaluate(lhs, rhs)
+    impl TryFrom<&str> for Operator {
+        type Error = InputFileError;
+        fn try_from(value: &str) -> InputFileResult<Self> {
+            match value {
+                "+" => Ok(Self::Add),
+                "-" => Ok(Self::Sub),
+                _ => Err(InputFileError::InvalidInput(
+                    "Invalid operator.".to_string(),
+                )),
+            }
+        }
     }
-}
 
-struct Statement {
-    operation: Operation,
-    conditional: Option<Conditional>,
-}
-
-impl TryFrom<&str> for Statement {
-    type Error = InputFileError;
-
-    fn try_from(value: &str) -> InputFileResult<Self> {
-        let tokens = value
-            .split_once('=')
-            .unwrap()
-            .1
-            .split_whitespace()
-            .collect::<Vec<_>>();
-
-        let operation = Operation::new(
-            tokens[0].try_into()?,
-            tokens[1].try_into()?,
-            tokens[2].try_into()?,
-        );
-
-        let conditional = if tokens.len() == 3 {
-            None
-        } else {
-            Some(Conditional::new(
-                tokens[4].try_into()?,
-                tokens[5].try_into()?,
-                tokens[6].try_into()?,
-            ))
-        };
-
-        Ok(Self {
-            operation,
-            conditional,
-        })
+    pub(super) enum Comparison {
+        Greater,
+        Lesser,
     }
-}
 
-impl TryFrom<String> for Statement {
-    type Error = InputFileError;
+    impl Comparison {
+        pub(super) fn evaluate(&self, lhs: i64, rhs: i64) -> bool {
+            match self {
+                Self::Greater => lhs > rhs,
+                Self::Lesser => lhs < rhs,
+            }
+        }
+    }
 
-    fn try_from(value: String) -> InputFileResult<Self> {
-        Statement::try_from(value.as_str())
+    impl TryFrom<&str> for Comparison {
+        type Error = InputFileError;
+        fn try_from(value: &str) -> InputFileResult<Self> {
+            match value {
+                ">" => Ok(Self::Greater),
+                "<" => Ok(Self::Lesser),
+                _ => Err(InputFileError::InvalidInput(
+                    "Invalid operator.".to_string(),
+                )),
+            }
+        }
+    }
+
+    pub(super) struct Operation {
+        pub(super) constant: i64,
+        pub(super) operator: Operator,
+        pub(super) is_accumulator_lhs: bool,
+    }
+
+    impl Operation {
+        pub(super) fn new(lhs: Value, operator: Operator, rhs: Value) -> Self {
+            let is_accumulator_lhs = lhs.is_accumulator();
+            Self {
+                constant: (if is_accumulator_lhs { rhs } else { lhs }).evaluate(0),
+                operator,
+                is_accumulator_lhs,
+            }
+        }
+
+        pub(super) fn evaluate(&self, accumulator: i64) -> i64 {
+            let (lhs, rhs) = if self.is_accumulator_lhs {
+                (accumulator, self.constant)
+            } else {
+                (self.constant, accumulator)
+            };
+
+            self.operator.evaluate(lhs, rhs)
+        }
+    }
+
+    pub(super) struct Conditional {
+        pub(super) constant: i64,
+        pub(super) comparison: Comparison,
+        pub(super) is_accumulator_lhs: bool,
+    }
+
+    impl Conditional {
+        pub(super) fn new(lhs: Value, comparison: Comparison, rhs: Value) -> Self {
+            let is_accumulator_lhs = lhs.is_accumulator();
+            Self {
+                constant: (if is_accumulator_lhs { rhs } else { lhs }).evaluate(0),
+                comparison,
+                is_accumulator_lhs,
+            }
+        }
+
+        pub(super) fn evaluate(&self, accumulator: i64) -> bool {
+            let (lhs, rhs) = if self.is_accumulator_lhs {
+                (accumulator, self.constant)
+            } else {
+                (self.constant, accumulator)
+            };
+
+            self.comparison.evaluate(lhs, rhs)
+        }
+    }
+
+    pub(super) struct Statement {
+        pub(super) operation: Operation,
+        pub(super) conditional: Option<Conditional>,
+    }
+
+    impl TryFrom<&str> for Statement {
+        type Error = InputFileError;
+
+        fn try_from(value: &str) -> InputFileResult<Self> {
+            let tokens = value
+                .split_once('=')
+                .unwrap()
+                .1
+                .split_whitespace()
+                .collect::<Vec<_>>();
+
+            let operation = Operation::new(
+                tokens[0].try_into()?,
+                tokens[1].try_into()?,
+                tokens[2].try_into()?,
+            );
+
+            let conditional = if tokens.len() == 3 {
+                None
+            } else {
+                Some(Conditional::new(
+                    tokens[4].try_into()?,
+                    tokens[5].try_into()?,
+                    tokens[6].try_into()?,
+                ))
+            };
+
+            Ok(Self {
+                operation,
+                conditional,
+            })
+        }
+    }
+
+    impl TryFrom<String> for Statement {
+        type Error = InputFileError;
+
+        fn try_from(value: String) -> InputFileResult<Self> {
+            Statement::try_from(value.as_str())
+        }
     }
 }
 
