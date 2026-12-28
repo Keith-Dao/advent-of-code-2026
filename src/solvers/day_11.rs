@@ -190,7 +190,9 @@ mod parser {
         fn try_from(value: &str) -> InputFileResult<Self> {
             let tokens = value
                 .split_once('=')
-                .unwrap()
+                .ok_or(InputFileError::InvalidInput(
+                    "\"=\" is missing from one of the input lines.".to_string(),
+                ))?
                 .1
                 .split_whitespace()
                 .collect::<Vec<_>>();
