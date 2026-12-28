@@ -1,9 +1,9 @@
 //! The day 11 solver.
 
 use super::{InputFileError, InputFileResult, Result};
+use interval::Interval;
 use parser::{Comparison, Conditional, Operation, Operator, Statement};
 use std::io::{BufRead, Seek, SeekFrom};
-use std::ops::{Add, Sub};
 
 mod parser {
     use super::{InputFileError, InputFileResult};
@@ -195,85 +195,89 @@ mod parser {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Interval {
-    lower: i64,
-    upper: i64,
-}
+mod interval {
+    use std::ops::{Add, Sub};
 
-impl Interval {
-    fn default() -> Self {
-        Self {
-            lower: i64::MIN,
-            upper: i64::MAX,
+    #[derive(Clone, Copy, Debug)]
+    pub(super) struct Interval {
+        pub(super) lower: i64,
+        pub(super) upper: i64,
+    }
+
+    impl Interval {
+        pub(super) fn default() -> Self {
+            Self {
+                lower: i64::MIN,
+                upper: i64::MAX,
+            }
+        }
+
+        pub(super) fn from_value(value: i64) -> Self {
+            Self {
+                lower: value,
+                upper: value,
+            }
+        }
+
+        pub(super) fn with_lower(self, lower: i64) -> Self {
+            Self {
+                lower,
+                upper: self.upper,
+            }
+        }
+
+        pub(super) fn with_upper(self, upper: i64) -> Self {
+            Self {
+                lower: self.lower,
+                upper,
+            }
+        }
+
+        pub(super) fn merge(self, other: Self) -> Self {
+            Self {
+                lower: self.lower.max(other.lower),
+                upper: self.upper.min(other.upper),
+            }
+        }
+
+        pub(super) fn is_disjoint(&self, other: Self) -> bool {
+            self.upper + 1 < other.lower || other.upper + 1 < self.lower
+        }
+
+        pub(super) fn overlaps(&self, other: Self) -> bool {
+            !self.is_disjoint(other)
+        }
+
+        pub(super) fn union_overlapping_unchecked(mut self, other: Self) -> Self {
+            self.lower = self.lower.min(other.lower);
+            self.upper = self.upper.max(other.upper);
+            self
+        }
+
+        pub(super) fn is_valid(&self) -> bool {
+            self.lower <= self.upper
         }
     }
 
-    fn from_value(value: i64) -> Self {
-        Self {
-            lower: value,
-            upper: value,
+    impl Add for Interval {
+        type Output = Self;
+
+        fn add(self, rhs: Self) -> Self::Output {
+            Self {
+                lower: self.lower.saturating_add(rhs.lower),
+                upper: self.upper.saturating_add(rhs.upper),
+            }
         }
     }
 
-    fn with_lower(self, lower: i64) -> Self {
-        Self {
-            lower,
-            upper: self.upper,
-        }
-    }
+    impl Sub for Interval {
+        type Output = Self;
 
-    fn with_upper(self, upper: i64) -> Self {
-        Self {
-            lower: self.lower,
-            upper,
-        }
-    }
-
-    fn merge(self, other: Self) -> Self {
-        Self {
-            lower: self.lower.max(other.lower),
-            upper: self.upper.min(other.upper),
-        }
-    }
-
-    fn is_disjoint(&self, other: Self) -> bool {
-        self.upper + 1 < other.lower || other.upper + 1 < self.lower
-    }
-
-    fn overlaps(&self, other: Self) -> bool {
-        !self.is_disjoint(other)
-    }
-
-    fn union_overlapping_unchecked(mut self, other: Self) -> Self {
-        self.lower = self.lower.min(other.lower);
-        self.upper = self.upper.max(other.upper);
-        self
-    }
-
-    fn is_valid(&self) -> bool {
-        self.lower <= self.upper
-    }
-}
-
-impl Add for Interval {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self::Output {
-        Self {
-            lower: self.lower.saturating_add(rhs.lower),
-            upper: self.upper.saturating_add(rhs.upper),
-        }
-    }
-}
-
-impl Sub for Interval {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        Self {
-            lower: self.lower.saturating_sub(rhs.upper),
-            upper: self.upper.saturating_sub(rhs.lower),
+        fn sub(self, rhs: Self) -> Self::Output {
+            Self {
+                lower: self.lower.saturating_sub(rhs.upper),
+                upper: self.upper.saturating_sub(rhs.lower),
+            }
         }
     }
 }
