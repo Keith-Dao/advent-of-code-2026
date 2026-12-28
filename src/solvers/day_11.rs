@@ -253,6 +253,10 @@ impl Interval {
 
         (self, Some(other))
     }
+
+    fn is_valid(&self) -> bool {
+        self.lower <= self.upper
+    }
 }
 
 impl Add for Interval {
@@ -358,7 +362,8 @@ where
                 new_intervals.extend(
                     intervals
                         .iter()
-                        .map(|&interval| interval.merge(old_candidate_constraint)),
+                        .map(|&interval| interval.merge(old_candidate_constraint))
+                        .filter(|interval| interval.is_valid()),
                 );
 
                 match conditional {
@@ -386,9 +391,12 @@ where
                 } => {
                     let constraint = Interval::at_value(x);
                     new_intervals.extend(
-                        intervals.iter().map(|&interval| {
-                            (interval - constraint).merge(new_candidate_constraint)
-                        }),
+                        intervals
+                            .iter()
+                            .map(|&interval| {
+                                (interval - constraint).merge(new_candidate_constraint)
+                            })
+                            .filter(|interval| interval.is_valid()),
                     );
                 }
                 Operation {
@@ -398,9 +406,12 @@ where
                 } => {
                     let constraint = Interval::at_value(x);
                     new_intervals.extend(
-                        intervals.iter().map(|&interval| {
-                            (interval + constraint).merge(new_candidate_constraint)
-                        }),
+                        intervals
+                            .iter()
+                            .map(|&interval| {
+                                (interval + constraint).merge(new_candidate_constraint)
+                            })
+                            .filter(|interval| interval.is_valid()),
                     );
                 }
                 Operation {
@@ -410,14 +421,15 @@ where
                 } => {
                     let constraint = Interval::at_value(x);
                     new_intervals.extend(
-                        intervals.iter().map(|&interval| {
-                            (constraint - interval).merge(new_candidate_constraint)
-                        }),
+                        intervals
+                            .iter()
+                            .map(|&interval| {
+                                (constraint - interval).merge(new_candidate_constraint)
+                            })
+                            .filter(|interval| interval.is_valid()),
                     );
                 }
             };
-
-            new_intervals.retain(|interval| interval.lower <= interval.upper);
 
             new_intervals.sort_by_key(|interval| (interval.upper, interval.lower));
 
