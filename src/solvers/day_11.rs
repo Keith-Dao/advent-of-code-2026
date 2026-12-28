@@ -240,18 +240,10 @@ impl Interval {
         !self.does_not_overlap(other)
     }
 
-    fn union(mut self, mut other: Self) -> (Self, Option<Self>) {
-        if self.overlaps(other) {
-            self.lower = self.lower.min(other.lower);
-            self.upper = self.upper.max(other.upper);
-            return (self, None);
-        }
-
-        if self.lower > other.lower {
-            std::mem::swap(&mut self, &mut other);
-        }
-
-        (self, Some(other))
+    fn union_overlapping_unchecked(mut self, other: Self) -> Self {
+        self.lower = self.lower.min(other.lower);
+        self.upper = self.upper.max(other.upper);
+        self
     }
 
     fn is_valid(&self) -> bool {
@@ -438,49 +430,41 @@ where
             let mut j = 0;
 
             intervals.clear();
-            if prev_intervals_constrained.is_empty()
-                || (!new_intervals.is_empty()
-                    && new_intervals[i].upper <= prev_intervals_constrained[j].upper)
-            {
-                intervals.push(new_intervals[i]);
-                i += 1;
-            } else {
-                intervals.push(prev_intervals_constrained[j]);
-                j += 1;
-            }
+            while i < new_intervals.len() && j < prev_intervals_constrained.len() {
+                let mut new_interval =
+                    if new_intervals[i].upper <= prev_intervals_constrained[j].upper {
+                        i += 1;
+                        new_intervals[i - 1]
+                    } else {
+                        j += 1;
+                        prev_intervals_constrained[j - 1]
+                    };
 
-            let mut insert_new_interval = |interval| {
-                if let Some(last_interval) = intervals.last_mut() {
-                    let (new_last_interval, new_interval) = last_interval.union(interval);
-                    *last_interval = new_last_interval;
+                let mut merged = true;
+                while merged {
+                    merged = false;
 
-                    if let Some(new_interval) = new_interval {
-                        intervals.push(new_interval);
+                    while i < new_intervals.len() && new_interval.overlaps(new_intervals[i]) {
+                        new_interval = new_interval.union_overlapping_unchecked(new_intervals[i]);
+                        i += 1;
+                        merged = true;
+                    }
+
+                    while j < prev_intervals_constrained.len()
+                        && new_interval.overlaps(prev_intervals_constrained[j])
+                    {
+                        new_interval =
+                            new_interval.union_overlapping_unchecked(prev_intervals_constrained[j]);
+                        j += 1;
+                        merged = true;
                     }
                 }
-            };
 
-            while i < new_intervals.len() && j < prev_intervals_constrained.len() {
-                let interval = if new_intervals[i].upper <= prev_intervals_constrained[j].upper {
-                    i += 1;
-                    new_intervals[i - 1]
-                } else {
-                    j += 1;
-                    prev_intervals_constrained[j - 1]
-                };
-
-                insert_new_interval(interval);
+                intervals.push(new_interval);
             }
 
-            while i < new_intervals.len() {
-                insert_new_interval(new_intervals[i]);
-                i += 1;
-            }
-
-            while j < prev_intervals_constrained.len() {
-                insert_new_interval(prev_intervals_constrained[j]);
-                j += 1;
-            }
+            intervals.extend_from_slice(&new_intervals[i..]);
+            intervals.extend_from_slice(&prev_intervals_constrained[j..]);
         }
 
         Ok(intervals
