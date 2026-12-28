@@ -197,14 +197,14 @@ struct Interval {
 }
 
 impl Interval {
-    fn new() -> Self {
+    fn default() -> Self {
         Self {
             lower: i64::MIN,
             upper: i64::MAX,
         }
     }
 
-    fn at_value(value: i64) -> Self {
+    fn from_value(value: i64) -> Self {
         Self {
             lower: value,
             upper: value,
@@ -232,12 +232,12 @@ impl Interval {
         }
     }
 
-    fn does_not_overlap(&self, other: Self) -> bool {
+    fn is_disjoint(&self, other: Self) -> bool {
         self.upper + 1 < other.lower || other.upper + 1 < self.lower
     }
 
     fn overlaps(&self, other: Self) -> bool {
-        !self.does_not_overlap(other)
+        !self.is_disjoint(other)
     }
 
     fn union_overlapping_unchecked(mut self, other: Self) -> Self {
@@ -332,7 +332,7 @@ where
             statements.push(Statement::try_from(line)?);
         }
 
-        let mut intervals = vec![Interval::at_value(2026)];
+        let mut intervals = vec![Interval::from_value(2026)];
         let mut prev_intervals_constrained = vec![];
         let mut new_intervals = vec![];
         for statement in statements.into_iter().rev() {
@@ -345,12 +345,12 @@ where
                         constant: x,
                         comparison: Comparison::Greater,
                         is_accumulator_lhs: _,
-                    } => Interval::new().with_upper(x),
+                    } => Interval::default().with_upper(x),
                     Conditional {
                         constant: x,
                         comparison: Comparison::Lesser,
                         is_accumulator_lhs: _,
-                    } => Interval::new().with_lower(x),
+                    } => Interval::default().with_lower(x),
                 };
 
                 prev_intervals_constrained.extend(
@@ -365,16 +365,16 @@ where
                         constant: x,
                         comparison: Comparison::Greater,
                         is_accumulator_lhs: _,
-                    } => Interval::new().with_lower(x + 1),
+                    } => Interval::default().with_lower(x + 1),
 
                     Conditional {
                         constant: x,
                         comparison: Comparison::Lesser,
                         is_accumulator_lhs: _,
-                    } => Interval::new().with_upper(x - 1),
+                    } => Interval::default().with_upper(x - 1),
                 }
             } else {
-                Interval::new()
+                Interval::default()
             };
 
             match statement.operation {
@@ -383,7 +383,7 @@ where
                     operator: Operator::Add,
                     is_accumulator_lhs: _,
                 } => {
-                    let constraint = Interval::at_value(x);
+                    let constraint = Interval::from_value(x);
                     new_intervals.extend(
                         intervals
                             .iter()
@@ -398,7 +398,7 @@ where
                     operator: Operator::Sub,
                     is_accumulator_lhs: true,
                 } => {
-                    let constraint = Interval::at_value(x);
+                    let constraint = Interval::from_value(x);
                     new_intervals.extend(
                         intervals
                             .iter()
@@ -413,7 +413,7 @@ where
                     operator: Operator::Sub,
                     is_accumulator_lhs: false,
                 } => {
-                    let constraint = Interval::at_value(x);
+                    let constraint = Interval::from_value(x);
                     new_intervals.extend(
                         intervals
                             .iter()
