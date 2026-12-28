@@ -341,9 +341,11 @@ where
         }
 
         let mut intervals = vec![Interval::at_value(2026)];
+        let mut prev_intervals_constrained = vec![];
         let mut new_intervals = vec![];
         for statement in statements.into_iter().rev() {
             new_intervals.clear();
+            prev_intervals_constrained.clear();
 
             let new_candidate_constraint = if let Some(conditional) = statement.conditional {
                 let old_candidate_constraint = match conditional {
@@ -359,7 +361,7 @@ where
                     } => Interval::new().with_lower(x),
                 };
 
-                new_intervals.extend(
+                prev_intervals_constrained.extend(
                     intervals
                         .iter()
                         .map(|&interval| interval.merge(old_candidate_constraint))
@@ -432,13 +434,22 @@ where
                 }
             };
 
-            new_intervals.sort_by_key(|interval| (interval.upper, interval.lower));
+            let mut i = 0;
+            let mut j = 0;
 
-            let mut new_intervals = new_intervals.iter().copied();
             intervals.clear();
+            if prev_intervals_constrained.is_empty()
+                || (!new_intervals.is_empty()
+                    && new_intervals[i].upper <= prev_intervals_constrained[j].upper)
+            {
+                intervals.push(new_intervals[i]);
+                i += 1;
+            } else {
+                intervals.push(prev_intervals_constrained[j]);
+                j += 1;
+            }
 
-            intervals.push(new_intervals.next().unwrap());
-            for interval in new_intervals {
+            let mut insert_new_interval = |interval| {
                 if let Some(last_interval) = intervals.last_mut() {
                     let (new_last_interval, new_interval) = last_interval.union(interval);
                     *last_interval = new_last_interval;
@@ -447,6 +458,28 @@ where
                         intervals.push(new_interval);
                     }
                 }
+            };
+
+            while i < new_intervals.len() && j < prev_intervals_constrained.len() {
+                let interval = if new_intervals[i].upper <= prev_intervals_constrained[j].upper {
+                    i += 1;
+                    new_intervals[i - 1]
+                } else {
+                    j += 1;
+                    prev_intervals_constrained[j - 1]
+                };
+
+                insert_new_interval(interval);
+            }
+
+            while i < new_intervals.len() {
+                insert_new_interval(new_intervals[i]);
+                i += 1;
+            }
+
+            while j < prev_intervals_constrained.len() {
+                insert_new_interval(prev_intervals_constrained[j]);
+                j += 1;
             }
         }
 
