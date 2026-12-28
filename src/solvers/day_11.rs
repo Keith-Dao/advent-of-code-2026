@@ -190,7 +190,7 @@ impl TryFrom<String> for Statement {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Clone, Copy, Debug)]
 struct Interval {
     lower: i64,
     upper: i64,
