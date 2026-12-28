@@ -188,6 +188,8 @@ mod parser {
         type Error = InputFileError;
 
         fn try_from(value: &str) -> InputFileResult<Self> {
+            // Statements should be in the form: "acc = x + y if acc > z"
+            // This will give the tokens: ["x", "+", "y", "if", "acc", ">", "z"]
             let tokens = value
                 .split_once('=')
                 .ok_or(InputFileError::InvalidInput(
