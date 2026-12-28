@@ -123,27 +123,18 @@ mod parser {
     pub(super) struct Conditional {
         pub(super) constant: i64,
         pub(super) comparison: Comparison,
-        pub(super) is_accumulator_lhs: bool,
     }
 
     impl Conditional {
-        pub(super) fn new(lhs: Value, comparison: Comparison, rhs: Value) -> Self {
-            let is_accumulator_lhs = lhs.is_accumulator();
+        pub(super) fn new(comparison: Comparison, rhs: Value) -> Self {
             Self {
-                constant: (if is_accumulator_lhs { rhs } else { lhs }).evaluate(0),
+                constant: rhs.evaluate(0),
                 comparison,
-                is_accumulator_lhs,
             }
         }
 
         pub(super) fn evaluate(&self, accumulator: i64) -> bool {
-            let (lhs, rhs) = if self.is_accumulator_lhs {
-                (accumulator, self.constant)
-            } else {
-                (self.constant, accumulator)
-            };
-
-            self.comparison.evaluate(lhs, rhs)
+            self.comparison.evaluate(accumulator, self.constant)
         }
     }
 
@@ -173,7 +164,6 @@ mod parser {
                 None
             } else {
                 Some(Conditional::new(
-                    tokens[4].try_into()?,
                     tokens[5].try_into()?,
                     tokens[6].try_into()?,
                 ))
@@ -353,12 +343,10 @@ where
                     Conditional {
                         constant: x,
                         comparison: Comparison::Greater,
-                        is_accumulator_lhs: _,
                     } => Interval::default().with_upper(x),
                     Conditional {
                         constant: x,
                         comparison: Comparison::Lesser,
-                        is_accumulator_lhs: _,
                     } => Interval::default().with_lower(x),
                 };
 
@@ -373,13 +361,10 @@ where
                     Conditional {
                         constant: x,
                         comparison: Comparison::Greater,
-                        is_accumulator_lhs: _,
                     } => Interval::default().with_lower(x + 1),
-
                     Conditional {
                         constant: x,
                         comparison: Comparison::Lesser,
-                        is_accumulator_lhs: _,
                     } => Interval::default().with_upper(x - 1),
                 }
             } else {
