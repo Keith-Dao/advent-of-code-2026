@@ -401,15 +401,21 @@ where
             prev_intervals_to_add.clear();
 
             let new_interval_constraint = if let Some(conditional) = statement.conditional {
-                let prev_interval_constraint = match conditional {
+                let (prev_interval_constraint, new_interval_constraint) = match conditional {
                     Conditional {
                         constant: x,
                         comparison: Comparison::Greater,
-                    } => Interval::default().with_upper(x),
+                    } => (
+                        Interval::default().with_upper(x),
+                        Interval::default().with_lower(x + 1),
+                    ),
                     Conditional {
                         constant: x,
                         comparison: Comparison::Lesser,
-                    } => Interval::default().with_lower(x),
+                    } => (
+                        Interval::default().with_lower(x),
+                        Interval::default().with_upper(x - 1),
+                    ),
                 };
 
                 prev_intervals_to_add.extend(
@@ -419,16 +425,7 @@ where
                         .filter(|interval| interval.is_valid()),
                 );
 
-                match conditional {
-                    Conditional {
-                        constant: x,
-                        comparison: Comparison::Greater,
-                    } => Interval::default().with_lower(x + 1),
-                    Conditional {
-                        constant: x,
-                        comparison: Comparison::Lesser,
-                    } => Interval::default().with_upper(x - 1),
-                }
+                new_interval_constraint
             } else {
                 Interval::default()
             };
