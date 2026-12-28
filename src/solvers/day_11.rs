@@ -426,7 +426,8 @@ where
                             .map(|&interval| {
                                 (constraint - interval).merge(new_candidate_constraint)
                             })
-                            .filter(|interval| interval.is_valid()),
+                            .filter(|interval| interval.is_valid())
+                            .rev(),
                     );
                 }
             };
