@@ -393,9 +393,11 @@ where
             statements.push(Statement::try_from(line)?);
         }
 
-        let mut intervals = vec![Interval::from_value(2026)];
-        let mut prev_intervals_to_add = vec![];
-        let mut new_intervals_to_add = vec![];
+        let mut prev_intervals_to_add = Vec::with_capacity(10_000);
+        let mut new_intervals_to_add = Vec::with_capacity(20_000);
+        let mut intervals =
+            Vec::with_capacity(prev_intervals_to_add.capacity() + new_intervals_to_add.capacity());
+        intervals.push(Interval::from_value(2026));
         for statement in statements.into_iter().rev() {
             new_intervals_to_add.clear();
             prev_intervals_to_add.clear();
