@@ -13,12 +13,12 @@ enum Door {
     Left = 3,
 }
 
-fn to_coord(door: Door, n: usize) -> (usize, usize) {
+fn to_coord(door: Door, n: usize) -> usize {
     match door {
-        Door::Top => (0, n / 2),
-        Door::Right => (n / 2, n - 1),
-        Door::Bottom => (n - 1, n / 2),
-        Door::Left => (n / 2, 0),
+        Door::Top => n / 2,
+        Door::Right => n / 2 * n + n - 1,
+        Door::Bottom => (n - 1) * n + n / 2,
+        Door::Left => n / 2 * n,
     }
 }
 
@@ -26,8 +26,9 @@ const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
 
 struct Room {
     name: u8,
-    mundane_graph: Vec<String>,
-    recursive_graph: Vec<String>,
+    width: usize,
+    recursive_graph: String,
+    mundane_graph: String,
 }
 
 fn parse_one_room<R: BufRead>(
@@ -45,36 +46,41 @@ fn parse_one_room<R: BufRead>(
     let _ = reader.read_line(buffer)?;
 
     buffer.clear();
-    let mut recursive_graph = Vec::new();
+    let mut room_width = 0;
+    let mut last_length = 0;
     while reader.read_line(buffer)? > 1 {
         buffer.truncate(buffer.trim_end().len());
-        if buffer.len() == 0 {
+        if buffer.len() == last_length {
             break;
         }
 
-        recursive_graph.push(buffer.clone());
-        buffer.clear();
+        if room_width == 0 {
+            room_width = buffer.len();
+        }
+        last_length = buffer.len();
     }
+    let recursive_graph = buffer.clone();
 
     buffer.clear();
-    let mut mundane_graph = Vec::new();
+    let mut last_length = 0;
     while reader.read_line(buffer)? > 0 {
         buffer.truncate(buffer.trim_end().len());
-        if buffer.len() == 0 {
+        if buffer.len() == last_length {
             break;
         }
 
-        mundane_graph.push(buffer.clone());
-        buffer.clear();
+        last_length = buffer.len();
     }
+    let mundane_graph = buffer.clone();
 
     // Blank line
     let _ = reader.read_line(buffer)?;
 
     Ok(Some(Room {
         name: room,
-        mundane_graph,
+        width: room_width,
         recursive_graph,
+        mundane_graph,
     }))
 }
 
@@ -105,13 +111,13 @@ where
         let mut buffer = String::new();
         let mut recursive_graph = HashMap::new();
         let mut mundane_graph = HashMap::new();
+        let mut n = 0;
 
         while let Some(room) = parse_one_room(&mut self.reader, &mut buffer)? {
             recursive_graph.insert(room.name, room.recursive_graph);
             mundane_graph.insert(room.name, room.mundane_graph);
+            n = room.width;
         }
-
-        let n = mundane_graph.values().next().unwrap().len();
 
         let mut node_steps = HashMap::new();
         for (room_id, graph) in mundane_graph {
@@ -132,7 +138,10 @@ where
                 while !queue.is_empty() {
                     steps += 1;
                     for _ in 0..queue.len() {
-                        let (i, j) = queue.pop_front().unwrap();
+                        let flat_i = queue.pop_front().unwrap();
+                        let i = flat_i / n;
+                        let j = flat_i % n;
+
                         for [d_i, d_j] in [0, 1, 0, -1, 0].array_windows() {
                             let n_i = i as isize + d_i;
                             let n_j = j as isize + d_j;
@@ -143,11 +152,11 @@ where
 
                             let n_i = n_i as usize;
                             let n_j = n_j as usize;
-                            let next = (n_i as usize, n_j as usize);
+                            let next = n_i * n + n_j;
                             if n_i >= n
                                 || n_j >= n
                                 || seen.contains(&next)
-                                || graph[n_i].as_bytes()[n_j] == b'#'
+                                || graph.as_bytes()[next] == b'#'
                             {
                                 continue;
                             }
@@ -186,30 +195,33 @@ where
                     let mut seen = HashMap::new();
                     seen.insert((start_coord, start_door), 0i64);
 
-                    while let Some(Reverse((curr_cost, (i, j), door))) = heap.pop() {
-                        if let Some(&prev_cost) = seen.get(&((i, j), door))
+                    while let Some(Reverse((curr_cost, flat_i, door))) = heap.pop() {
+                        if let Some(&prev_cost) = seen.get(&(flat_i, door))
                             && prev_cost < curr_cost
                         {
                             continue;
                         }
 
-                        if target_doors.contains(&((i, j), door)) {
+                        if target_doors.contains(&(flat_i, door)) {
                             room_steps
                                 .entry(start_door)
                                 .or_insert(Vec::new())
                                 .push((door, curr_cost));
                         }
 
-                        let subgraph = &node_steps[&graph[i].as_bytes()[j]];
+                        let subgraph = &node_steps[&graph.as_bytes()[flat_i]];
                         if !subgraph.contains_key(&door) {
                             continue;
                         }
 
-                        for &(next_door, cost) in &node_steps[&graph[i].as_bytes()[j]][&door] {
+                        let i = flat_i / n;
+                        let j = flat_i % n;
+
+                        for &(next_door, cost) in &node_steps[&graph.as_bytes()[flat_i]][&door] {
                             let next_cost = curr_cost + cost;
 
-                            if target_doors.contains(&((i, j), next_door)) {
-                                let next = (i, j);
+                            if target_doors.contains(&(flat_i, next_door)) {
+                                let next = flat_i;
                                 if let Some(&prev_cost) = seen.get(&(next, next_door))
                                     && prev_cost <= next_cost
                                 {
@@ -238,7 +250,7 @@ where
 
                             let n_i = n_i as usize;
                             let n_j = n_j as usize;
-                            let next = (n_i, n_j);
+                            let next = n_i * n + n_j;
                             if n_i >= n || n_j >= n {
                                 continue;
                             }
