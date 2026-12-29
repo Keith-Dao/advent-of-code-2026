@@ -121,15 +121,15 @@ where
 
         let mut node_steps = HashMap::new();
         let mut seen = vec![false; n * n];
+        let mut target_doors = vec![DOORS[0]; n * n];
+        for door in DOORS {
+            target_doors[to_coord(door, n)] = door;
+        }
+
         for (room_id, graph) in mundane_graph {
             let mut room_steps = HashMap::new();
             for start_door in DOORS {
                 let start_coord = to_coord(start_door, n);
-                let target_doors = DOORS
-                    .into_iter()
-                    .filter(|&door| start_door < door)
-                    .map(|door| (to_coord(door, n), door))
-                    .collect::<HashMap<_, _>>();
 
                 let mut queue = VecDeque::from([start_coord]);
                 seen.fill(false);
@@ -161,15 +161,15 @@ where
                             }
 
                             seen[next] = true;
-                            if let Some(&target_door) = target_doors.get(&next) {
+                            if start_door < target_doors[next] {
                                 count -= 1;
 
                                 room_steps
                                     .entry(start_door)
                                     .or_insert(Vec::new())
-                                    .push((target_door, steps));
+                                    .push((target_doors[next], steps));
                                 room_steps
-                                    .entry(target_door)
+                                    .entry(target_doors[next])
                                     .or_insert(Vec::new())
                                     .push((start_door, steps));
 
