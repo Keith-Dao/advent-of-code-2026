@@ -1,6 +1,6 @@
 //! The day 12 solver.
 
-use super::{InputFileError, InputFileResult, Result};
+use super::{InputFileResult, Result};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
@@ -23,6 +23,61 @@ fn to_coord(door: Door, n: usize) -> (usize, usize) {
 }
 
 const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
+
+struct Room {
+    name: u8,
+    mundane_graph: Vec<String>,
+    recursive_graph: Vec<String>,
+}
+
+fn parse_one_room<R: BufRead>(
+    reader: &mut R,
+    buffer: &mut String,
+) -> InputFileResult<Option<Room>> {
+    buffer.clear();
+    if reader.read_line(buffer)? == 0 {
+        return Ok(None);
+    }
+
+    let room = buffer.as_bytes()[6];
+
+    // Blank line
+    let _ = reader.read_line(buffer)?;
+
+    buffer.clear();
+    let mut recursive_graph = Vec::new();
+    while reader.read_line(buffer)? > 1 {
+        buffer.truncate(buffer.trim_end().len());
+        if buffer.len() == 0 {
+            break;
+        }
+
+        recursive_graph.push(buffer.clone());
+        buffer.clear();
+    }
+
+    buffer.clear();
+    let mut mundane_graph = Vec::new();
+    while reader.read_line(buffer)? > 0 {
+        buffer.truncate(buffer.trim_end().len());
+        if buffer.len() == 0 {
+            break;
+        }
+
+        mundane_graph.push(buffer.clone());
+        buffer.clear();
+    }
+
+    // Blank line
+    let _ = reader.read_line(buffer)?;
+
+    Ok(Some(Room {
+        name: room,
+        mundane_graph,
+        recursive_graph,
+    }))
+}
+
 /// Day 12 solver.
 pub struct Solver<R> {
     reader: R,
@@ -47,41 +102,13 @@ where
     }
 
     fn part_1(&mut self) -> Result<String> {
-        let mut state = 0;
-        let mut room = b' ';
+        let mut buffer = String::new();
         let mut recursive_graph = HashMap::new();
         let mut mundane_graph = HashMap::new();
-        let mut rows = Vec::new();
 
-        for line in self.reader.by_ref().lines() {
-            let line = line.map_err(InputFileError::from)?;
-            if line.is_empty() {
-                if state == 1 {
-                    recursive_graph.insert(room, rows.clone());
-                } else if state == 2 {
-                    mundane_graph.insert(room, rows.clone());
-                }
-                rows.clear();
-                state += 1;
-                state %= 4;
-                continue;
-            }
-
-            match state {
-                0 => {
-                    room = line.as_bytes()[6];
-                }
-                1 | 2 => {
-                    rows.push(line.to_string());
-                }
-                _ => panic!("Invalid state"),
-            }
-        }
-
-        if state == 1 {
-            recursive_graph.insert(room, rows.clone());
-        } else if state == 2 {
-            mundane_graph.insert(room, rows.clone());
+        while let Some(room) = parse_one_room(&mut self.reader, &mut buffer)? {
+            recursive_graph.insert(room.name, room.recursive_graph);
+            mundane_graph.insert(room.name, room.mundane_graph);
         }
 
         let n = mundane_graph.values().next().unwrap().len();
