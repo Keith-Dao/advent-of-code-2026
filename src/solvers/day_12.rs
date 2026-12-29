@@ -135,8 +135,9 @@ where
                 seen.fill(false);
                 seen[start_coord] = true;
                 let mut steps = 0;
+                let mut count = target_doors.len();
 
-                while !queue.is_empty() {
+                while count > 0 && !queue.is_empty() {
                     steps += 1;
                     for _ in 0..queue.len() {
                         let flat_i = queue.pop_front().unwrap();
@@ -161,6 +162,8 @@ where
 
                             seen[next] = true;
                             if let Some(&target_door) = target_doors.get(&next) {
+                                count -= 1;
+
                                 room_steps
                                     .entry(start_door)
                                     .or_insert(Vec::new())
