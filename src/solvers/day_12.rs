@@ -169,6 +169,11 @@ where
                                     .entry(target_door)
                                     .or_insert(Vec::new())
                                     .push((start_door, steps));
+
+                                // All mundane rooms only have one opening in the middle of each
+                                // side. Thus, there is never a case where there is a shortest path
+                                // that crosses an exit door that is not the target door.
+                                continue;
                             }
 
                             queue.push_back(next);
@@ -213,6 +218,10 @@ where
                                 .entry(door)
                                 .or_insert(Vec::new())
                                 .push((start_door, curr_cost));
+
+                            // Similar to the mundane graph, there wont be a shortest path that
+                            // passes through an exit door that is not the target.
+                            continue;
                         }
 
                         let subgraph = &node_steps[&graph.as_bytes()[flat_i]];
