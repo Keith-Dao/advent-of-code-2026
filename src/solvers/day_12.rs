@@ -126,7 +126,7 @@ where
                 let start_coord = to_coord(start_door, n);
                 let target_doors = DOORS
                     .into_iter()
-                    .filter(|&door| door != start_door)
+                    .filter(|&door| start_door < door)
                     .map(|door| (to_coord(door, n), door))
                     .collect::<HashMap<_, _>>();
 
@@ -167,6 +167,10 @@ where
                                     .entry(start_door)
                                     .or_insert(Vec::new())
                                     .push((target_doors[&next], steps));
+                                room_steps
+                                    .entry(target_doors[&next])
+                                    .or_insert(Vec::new())
+                                    .push((start_door, steps));
                             }
 
                             queue.push_back(next);
@@ -187,7 +191,7 @@ where
                     let start_coord = to_coord(start_door, n);
                     let target_doors = DOORS
                         .into_iter()
-                        .filter(|&door| door != start_door)
+                        .filter(|&door| start_door < door)
                         .map(|door| (to_coord(door, n), door))
                         .collect::<HashSet<_>>();
 
@@ -207,6 +211,10 @@ where
                                 .entry(start_door)
                                 .or_insert(Vec::new())
                                 .push((door, curr_cost));
+                            room_steps
+                                .entry(door)
+                                .or_insert(Vec::new())
+                                .push((start_door, curr_cost));
                         }
 
                         let subgraph = &node_steps[&graph.as_bytes()[flat_i]];
