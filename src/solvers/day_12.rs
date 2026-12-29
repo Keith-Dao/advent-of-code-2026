@@ -162,13 +162,13 @@ where
                             }
 
                             seen.insert(next);
-                            if target_doors.contains_key(&next) {
+                            if let Some(&target_door) = target_doors.get(&next) {
                                 room_steps
                                     .entry(start_door)
                                     .or_insert(Vec::new())
-                                    .push((target_doors[&next], steps));
+                                    .push((target_door, steps));
                                 room_steps
-                                    .entry(target_doors[&next])
+                                    .entry(target_door)
                                     .or_insert(Vec::new())
                                     .push((start_door, steps));
                             }
@@ -218,14 +218,16 @@ where
                         }
 
                         let subgraph = &node_steps[&graph.as_bytes()[flat_i]];
-                        if !subgraph.contains_key(&door) {
-                            continue;
-                        }
-
                         let i = flat_i / n;
                         let j = flat_i % n;
 
-                        for &(next_door, cost) in &node_steps[&graph.as_bytes()[flat_i]][&door] {
+                        let graph = if let Some(graph) = subgraph.get(&door) {
+                            graph
+                        } else {
+                            continue;
+                        };
+
+                        for &(next_door, cost) in graph {
                             let next_cost = curr_cost + cost;
 
                             if target_doors.contains(&(flat_i, next_door)) {
