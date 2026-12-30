@@ -201,22 +201,22 @@ where
                     let target_doors = DOORS
                         .into_iter()
                         .filter(|&door| start_door < door)
-                        .map(|door| (to_coord(door, n), door))
+                        .map(|door| to_coord(door, n) * 4 + door as usize)
                         .collect::<HashSet<_>>();
 
                     heap.clear();
                     heap.push(Reverse((0i64, start_coord, start_door)));
                     seen.clear();
-                    seen.insert((start_coord, start_door), 0i64);
+                    seen.insert(start_coord * 4 + start_door as usize, 0i64);
 
                     while let Some(Reverse((curr_cost, flat_i, door))) = heap.pop() {
-                        if let Some(&prev_cost) = seen.get(&(flat_i, door))
+                        if let Some(&prev_cost) = seen.get(&(flat_i * 4 + door as usize))
                             && prev_cost < curr_cost
                         {
                             continue;
                         }
 
-                        if target_doors.contains(&(flat_i, door)) {
+                        if target_doors.contains(&(flat_i * 4 + door as usize)) {
                             room_steps
                                 .entry(start_door)
                                 .or_insert(Vec::new())
@@ -244,15 +244,15 @@ where
                         for &(next_door, cost) in graph {
                             let next_cost = curr_cost + cost;
 
-                            if target_doors.contains(&(flat_i, next_door)) {
+                            if target_doors.contains(&(flat_i * 4 + next_door as usize)) {
                                 let next = flat_i;
-                                if let Some(&prev_cost) = seen.get(&(next, next_door))
+                                if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
                                     && prev_cost <= next_cost
                                 {
                                     continue;
                                 }
 
-                                seen.insert((next, next_door), next_cost);
+                                seen.insert(next * 4 + next_door as usize, next_cost);
                                 heap.push(Reverse((next_cost, next, next_door)));
                                 continue;
                             }
@@ -286,13 +286,13 @@ where
                                 Door::Right => Door::Left,
                             };
 
-                            if let Some(&prev_cost) = seen.get(&(next, next_door))
+                            if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
                                 && prev_cost <= next_cost
                             {
                                 continue;
                             }
 
-                            seen.insert((next, next_door), next_cost);
+                            seen.insert(next * 4 + next_door as usize, next_cost);
                             heap.push(Reverse((next_cost, next, next_door)));
                         }
                     }
@@ -310,11 +310,11 @@ where
         heap.clear();
         heap.push(Reverse((0i64, start_coord, start_door)));
         seen.clear();
-        seen.insert((start_coord, start_door), 0i64);
+        seen.insert(start_coord * 4 + start_door as usize, 0i64);
         let target = (to_coord(Door::Right, n), Door::Right);
 
         while let Some(Reverse((curr_cost, flat_i, door))) = heap.pop() {
-            if let Some(&prev_cost) = seen.get(&(flat_i, door))
+            if let Some(&prev_cost) = seen.get(&(flat_i * 4 + door as usize))
                 && prev_cost < curr_cost
             {
                 continue;
@@ -339,13 +339,13 @@ where
 
                 if (flat_i, next_door) == target {
                     let next = flat_i;
-                    if let Some(&prev_cost) = seen.get(&(next, next_door))
+                    if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
                         && prev_cost <= next_cost
                     {
                         continue;
                     }
 
-                    seen.insert((next, next_door), next_cost);
+                    seen.insert(next * 4 + next_door as usize, next_cost);
                     heap.push(Reverse((next_cost, next, next_door)));
                     continue;
                 }
@@ -379,13 +379,13 @@ where
                     Door::Right => Door::Left,
                 };
 
-                if let Some(&prev_cost) = seen.get(&(next, next_door))
+                if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
                     && prev_cost <= next_cost
                 {
                     continue;
                 }
 
-                seen.insert((next, next_door), next_cost);
+                seen.insert(next * 4 + next_door as usize, next_cost);
                 heap.push(Reverse((next_cost, next, next_door)));
             }
         }
