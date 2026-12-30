@@ -51,12 +51,12 @@ mod hash {
     pub(super) type UsizeHashMap<V> = HashMap<usize, V, BuildUsizeHasher>;
 }
 
-struct U8Map<V> {
+struct ByteMap<V> {
     keys: [usize; 256],
     values: Vec<V>,
 }
 
-impl<V> U8Map<V> {
+impl<V> ByteMap<V> {
     fn new() -> Self {
         Self {
             keys: [usize::MAX; 256],
@@ -89,7 +89,7 @@ impl<V> U8Map<V> {
     }
 }
 
-impl<V> Index<u8> for U8Map<V> {
+impl<V> Index<u8> for ByteMap<V> {
     type Output = V;
 
     fn index(&self, index: u8) -> &Self::Output {
@@ -290,8 +290,8 @@ where
 
     fn part_1(&mut self) -> Result<String> {
         let mut buffer = String::new();
-        let mut recursive_graph = U8Map::new();
-        let mut mundane_graph = U8Map::new();
+        let mut recursive_graph = ByteMap::new();
+        let mut mundane_graph = ByteMap::new();
         let mut n = 0;
 
         while let Some(room) = parse_one_room(&mut self.reader, &mut buffer)? {
@@ -300,7 +300,7 @@ where
             n = room.width;
         }
 
-        let mut node_steps = U8Map::new();
+        let mut node_steps = ByteMap::new();
         let mut seen = vec![false; n * n];
         let mut target_doors = vec![None; 4 * n * n];
         for door in Door::DOORS {
@@ -363,7 +363,7 @@ where
         }
 
         let mut heap = BinaryHeap::new();
-        let mut new_node_steps = U8Map::new();
+        let mut new_node_steps = ByteMap::new();
         let mut seen = UsizeHashMap::default();
         for door in Door::DOORS.into_iter().rev() {
             target_doors[door.to_grid_index(n)] = None;
