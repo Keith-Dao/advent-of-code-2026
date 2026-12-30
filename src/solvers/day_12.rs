@@ -245,6 +245,8 @@ fn parse_one_room<R: BufRead>(
     }))
 }
 
+const WALL: u8 = b'#';
+
 /// Day 12 solver.
 pub struct Solver<R> {
     reader: R,
@@ -316,7 +318,7 @@ where
                             let n_i = n_i as usize;
                             let n_j = n_j as usize;
                             let next = n_i * n + n_j;
-                            if n_i >= n || n_j >= n || seen[next] || graph.as_bytes()[next] == b'#'
+                            if n_i >= n || n_j >= n || seen[next] || graph.as_bytes()[next] == WALL
                             {
                                 continue;
                             }
