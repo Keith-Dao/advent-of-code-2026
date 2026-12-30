@@ -5,6 +5,7 @@ use hash::UsizeHashMap;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
+use std::ops::Index;
 
 /// Module for the custom hash.
 mod hash {
@@ -48,6 +49,53 @@ mod hash {
 
     /// The type alias for a hashmap using the simple usize hasher.
     pub(super) type UsizeHashMap<V> = HashMap<usize, V, BuildUsizeHasher>;
+}
+
+struct U8Map<V> {
+    keys: [usize; 256],
+    values: Vec<V>,
+}
+
+impl<V> U8Map<V> {
+    fn new() -> Self {
+        Self {
+            keys: [usize::MAX; 256],
+            values: Vec::new(),
+        }
+    }
+
+    fn insert(&mut self, key: u8, value: V) {
+        let i = key as usize;
+        if self.keys[i] == usize::MAX {
+            self.keys[i] = self.values.len();
+            self.values.push(value);
+            return;
+        }
+
+        self.values[self.keys[i]] = value;
+    }
+
+    fn clear(&mut self) {
+        self.keys.fill(usize::MAX);
+        self.values.clear();
+    }
+
+    fn iter(&self) -> impl Iterator<Item = (u8, &V)> {
+        self.keys
+            .iter()
+            .enumerate()
+            .filter(|&(_, &j)| j != usize::MAX)
+            .map(|(i, &j)| (i as u8, &self.values[j]))
+    }
+}
+
+impl<V> Index<u8> for U8Map<V> {
+    type Output = V;
+
+    fn index(&self, index: u8) -> &Self::Output {
+        let i = index as usize;
+        &self.values[self.keys[i]]
+    }
 }
 
 #[derive(Debug, PartialEq, Hash, Eq, Clone, Copy, PartialOrd, Ord)]
@@ -156,8 +204,8 @@ where
 
     fn part_1(&mut self) -> Result<String> {
         let mut buffer = String::new();
-        let mut recursive_graph = HashMap::new();
-        let mut mundane_graph = HashMap::new();
+        let mut recursive_graph = U8Map::new();
+        let mut mundane_graph = U8Map::new();
         let mut n = 0;
 
         while let Some(room) = parse_one_room(&mut self.reader, &mut buffer)? {
@@ -166,14 +214,14 @@ where
             n = room.width;
         }
 
-        let mut node_steps = HashMap::new();
+        let mut node_steps = U8Map::new();
         let mut seen = vec![false; n * n];
         let mut target_doors = vec![DOORS[0]; n * n];
         for door in DOORS {
             target_doors[door.to_coord(n)] = door;
         }
 
-        for (room_id, graph) in mundane_graph {
+        for (room_id, graph) in mundane_graph.iter() {
             let mut room_steps = HashMap::new();
             for start_door in DOORS {
                 let start_coord = start_door.to_coord(n);
@@ -236,7 +284,7 @@ where
         }
 
         let mut heap = BinaryHeap::new();
-        let mut new_node_steps = HashMap::default();
+        let mut new_node_steps = U8Map::new();
         let mut seen = UsizeHashMap::default();
         let mut targets = vec![DOORS[0]; n * n * 4];
         for door in DOORS {
@@ -246,7 +294,7 @@ where
         for _ in 0..8 {
             new_node_steps.clear();
 
-            for (&primary_room_id, graph) in &recursive_graph {
+            for (primary_room_id, graph) in recursive_graph.iter() {
                 let mut room_steps = HashMap::new();
                 for start_door in DOORS {
                     let start_coord = start_door.to_coord(n);
@@ -278,7 +326,7 @@ where
                             continue;
                         }
 
-                        let subgraph = &node_steps[&graph.as_bytes()[flat_i]];
+                        let subgraph = &node_steps[graph.as_bytes()[flat_i]];
                         let i = flat_i / n;
                         let j = flat_i % n;
 
@@ -351,7 +399,7 @@ where
             std::mem::swap(&mut node_steps, &mut new_node_steps);
         }
 
-        let graph = &recursive_graph[&b'T'];
+        let graph = &recursive_graph[b'T'];
         let start_door = Door::Left;
         let start_coord = start_door.to_coord(n);
         heap.clear();
@@ -371,7 +419,7 @@ where
                 return Ok(curr_cost.to_string());
             }
 
-            let subgraph = &node_steps[&graph.as_bytes()[flat_i]];
+            let subgraph = &node_steps[graph.as_bytes()[flat_i]];
             let i = flat_i / n;
             let j = flat_i % n;
 
