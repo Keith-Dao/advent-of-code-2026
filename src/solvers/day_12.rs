@@ -289,9 +289,9 @@ where
                 seen.fill(false);
                 seen[start_coord] = true;
                 let mut steps = 0;
-                let mut count = Door::DOORS.len() - 1 - door_i;
+                let mut remaining_targets = Door::DOORS.len() - 1 - door_i;
 
-                while count > 0 && !queue.is_empty() {
+                while remaining_targets > 0 && !queue.is_empty() {
                     steps += 1;
                     for _ in 0..queue.len() {
                         let flat_i = queue.pop_front().unwrap();
@@ -316,8 +316,7 @@ where
 
                             seen[next] = true;
                             if start_door < target_doors[next] {
-                                count -= 1;
-
+                                remaining_targets -= 1;
                                 room_steps.insert(start_door, target_doors[next], steps);
 
                                 // All mundane rooms only have one opening in the middle of each
@@ -356,11 +355,10 @@ where
                     heap.push(Reverse((0i64, start)));
                     seen.clear();
                     seen.insert(start, 0i64);
-
-                    let mut count = Door::DOORS.len() - 1 - door_i;
+                    let mut remaining_targets = Door::DOORS.len() - 1 - door_i;
 
                     while let Some(Reverse((curr_cost, state))) = heap.pop()
-                        && count > 0
+                        && remaining_targets > 0
                     {
                         if let Some(&prev_cost) = seen.get(&state)
                             && prev_cost < curr_cost
@@ -372,7 +370,7 @@ where
                         let door = Door::DOORS[state % Door::DOORS.len()];
 
                         if start_door < targets[state] {
-                            count -= 1;
+                            remaining_targets -= 1;
                             room_steps.insert(start_door, door, curr_cost);
 
                             // Similar to the mundane graph, there wont be a shortest path that
