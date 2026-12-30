@@ -176,6 +176,10 @@ impl DoorToDoorMap {
     }
 }
 
+fn flatten_index_and_door(i: usize, door: Door) -> usize {
+    i * Door::DOORS.len() + door.to_index()
+}
+
 struct Room {
     name: u8,
     width: usize,
@@ -338,7 +342,7 @@ where
         let mut seen = UsizeHashMap::default();
         let mut targets = vec![DOORS[0]; n * n * 4];
         for door in DOORS {
-            targets[door.to_coord(n) * 4 + door as usize] = door;
+            targets[flatten_index_and_door(door.to_coord(n), door)] = door;
         }
 
         for _ in 0..8 {
@@ -348,20 +352,24 @@ where
                 let mut room_steps = DoorToDoorMap::new();
                 for start_door in DOORS {
                     let start_coord = start_door.to_coord(n);
+                    let start = flatten_index_and_door(start_coord, start_door);
 
                     heap.clear();
-                    heap.push(Reverse((0i64, start_coord, start_door)));
+                    heap.push(Reverse((0i64, start)));
                     seen.clear();
-                    seen.insert(start_coord * 4 + start_door as usize, 0i64);
+                    seen.insert(start, 0i64);
 
-                    while let Some(Reverse((curr_cost, flat_i, door))) = heap.pop() {
-                        if let Some(&prev_cost) = seen.get(&(flat_i * 4 + door as usize))
+                    while let Some(Reverse((curr_cost, state))) = heap.pop() {
+                        if let Some(&prev_cost) = seen.get(&state)
                             && prev_cost < curr_cost
                         {
                             continue;
                         }
 
-                        if start_door < targets[flat_i * 4 + door as usize] {
+                        let flat_i = state / Door::DOORS.len();
+                        let door = Door::DOORS[state % Door::DOORS.len()];
+
+                        if start_door < targets[state] {
                             room_steps.insert(start_door, door, curr_cost);
 
                             // Similar to the mundane graph, there wont be a shortest path that
@@ -375,17 +383,17 @@ where
 
                         for (next_door, cost) in subgraph.iter_doors(door) {
                             let next_cost = curr_cost + cost;
+                            let next_state = flatten_index_and_door(flat_i, next_door);
 
-                            if start_door < targets[flat_i * 4 + next_door as usize] {
-                                let next = flat_i;
-                                if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
+                            if start_door < targets[next_state] {
+                                if let Some(&prev_cost) = seen.get(&next_state)
                                     && prev_cost <= next_cost
                                 {
                                     continue;
                                 }
 
-                                seen.insert(next * 4 + next_door as usize, next_cost);
-                                heap.push(Reverse((next_cost, next, next_door)));
+                                seen.insert(next_state, next_cost);
+                                heap.push(Reverse((next_cost, next_state)));
                                 continue;
                             }
 
@@ -418,14 +426,15 @@ where
                                 Door::Right => Door::Left,
                             };
 
-                            if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
+                            let next_state = flatten_index_and_door(next, next_door);
+                            if let Some(&prev_cost) = seen.get(&next_state)
                                 && prev_cost <= next_cost
                             {
                                 continue;
                             }
 
-                            seen.insert(next * 4 + next_door as usize, next_cost);
-                            heap.push(Reverse((next_cost, next, next_door)));
+                            seen.insert(next_state, next_cost);
+                            heap.push(Reverse((next_cost, next_state)));
                         }
                     }
                 }
@@ -439,22 +448,26 @@ where
         let graph = &recursive_graph[b'T'];
         let start_door = Door::Left;
         let start_coord = start_door.to_coord(n);
+        let start = flatten_index_and_door(start_coord, start_door);
         heap.clear();
-        heap.push(Reverse((0i64, start_coord, start_door)));
+        heap.push(Reverse((0i64, start)));
         seen.clear();
-        seen.insert(start_coord * 4 + start_door as usize, 0i64);
-        let target = (Door::Right.to_coord(n), Door::Right);
+        seen.insert(start, 0i64);
+        let target = flatten_index_and_door(Door::Right.to_coord(n), Door::Right);
 
-        while let Some(Reverse((curr_cost, flat_i, door))) = heap.pop() {
-            if let Some(&prev_cost) = seen.get(&(flat_i * 4 + door as usize))
+        while let Some(Reverse((curr_cost, state))) = heap.pop() {
+            if let Some(&prev_cost) = seen.get(&state)
                 && prev_cost < curr_cost
             {
                 continue;
             }
 
-            if (flat_i, door) == target {
+            if state == target {
                 return Ok(curr_cost.to_string());
             }
+
+            let flat_i = state / Door::DOORS.len();
+            let door = Door::DOORS[state % Door::DOORS.len()];
 
             let subgraph = &node_steps[graph.as_bytes()[flat_i]];
             let i = flat_i / n;
@@ -462,17 +475,17 @@ where
 
             for (next_door, cost) in subgraph.iter_doors(door) {
                 let next_cost = curr_cost + cost;
+                let next_state = flatten_index_and_door(flat_i, next_door);
 
-                if (flat_i, next_door) == target {
-                    let next = flat_i;
-                    if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
+                if next_state == target {
+                    if let Some(&prev_cost) = seen.get(&next_state)
                         && prev_cost <= next_cost
                     {
                         continue;
                     }
 
-                    seen.insert(next * 4 + next_door as usize, next_cost);
-                    heap.push(Reverse((next_cost, next, next_door)));
+                    seen.insert(next_state, next_cost);
+                    heap.push(Reverse((next_cost, next_state)));
                     continue;
                 }
 
@@ -505,14 +518,15 @@ where
                     Door::Right => Door::Left,
                 };
 
-                if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
+                let next_state = flatten_index_and_door(next, next_door);
+                if let Some(&prev_cost) = seen.get(&next_state)
                     && prev_cost <= next_cost
                 {
                     continue;
                 }
 
-                seen.insert(next * 4 + next_door as usize, next_cost);
-                heap.push(Reverse((next_cost, next, next_door)));
+                seen.insert(next_state, next_cost);
+                heap.push(Reverse((next_cost, next_state)));
             }
         }
 
