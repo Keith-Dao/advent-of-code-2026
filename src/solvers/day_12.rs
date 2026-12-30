@@ -144,8 +144,6 @@ impl TryFrom<usize> for Door {
     }
 }
 
-const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
-
 struct DoorToDoorMap {
     cost: [i64; 4 * 4],
 }
@@ -277,14 +275,14 @@ where
 
         let mut node_steps = U8Map::new();
         let mut seen = vec![false; n * n];
-        let mut target_doors = vec![DOORS[0]; n * n];
-        for door in DOORS {
+        let mut target_doors = vec![Door::DOORS[0]; n * n];
+        for door in Door::DOORS {
             target_doors[door.to_coord(n)] = door;
         }
 
         for (room_id, graph) in mundane_graph.iter() {
             let mut room_steps = DoorToDoorMap::new();
-            for start_door in DOORS {
+            for start_door in Door::DOORS {
                 let start_coord = start_door.to_coord(n);
 
                 let mut queue = VecDeque::from([start_coord]);
@@ -340,8 +338,8 @@ where
         let mut heap = BinaryHeap::new();
         let mut new_node_steps = U8Map::new();
         let mut seen = UsizeHashMap::default();
-        let mut targets = vec![DOORS[0]; n * n * 4];
-        for door in DOORS {
+        let mut targets = vec![Door::DOORS[0]; n * n * 4];
+        for door in Door::DOORS {
             targets[flatten_index_and_door(door.to_coord(n), door)] = door;
         }
 
@@ -350,7 +348,7 @@ where
 
             for (primary_room_id, graph) in recursive_graph.iter() {
                 let mut room_steps = DoorToDoorMap::new();
-                for start_door in DOORS {
+                for start_door in Door::DOORS {
                     let start_coord = start_door.to_coord(n);
                     let start = flatten_index_and_door(start_coord, start_door);
 
