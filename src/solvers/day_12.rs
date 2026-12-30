@@ -98,7 +98,7 @@ impl<V> Index<u8> for U8Map<V> {
     }
 }
 
-#[derive(Debug, PartialEq, Hash, Eq, Clone, Copy, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]
 enum Door {
     Top,
     Right,
