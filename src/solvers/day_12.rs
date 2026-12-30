@@ -100,10 +100,10 @@ impl<V> Index<u8> for U8Map<V> {
 
 #[derive(Debug, PartialEq, Hash, Eq, Clone, Copy, PartialOrd, Ord)]
 enum Door {
-    Top = 0,
-    Right = 1,
-    Bottom = 2,
-    Left = 3,
+    Top,
+    Right,
+    Bottom,
+    Left,
 }
 
 impl Door {
