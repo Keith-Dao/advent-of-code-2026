@@ -1,6 +1,6 @@
 //! The day 12 solver.
 
-use super::{InputFileResult, Result};
+use super::{Error, InputFileError, InputFileResult, Result};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
@@ -188,7 +188,7 @@ where
             node_steps.insert(room_id, room_steps);
         }
 
-        for _ in 0..=8 {
+        for _ in 0..8 {
             let mut new_node_steps = HashMap::new();
 
             for (&primary_room_id, graph) in &recursive_graph {
@@ -300,14 +300,94 @@ where
             node_steps = new_node_steps;
         }
 
-        Ok(node_steps[&b'T'][&Door::Left]
-            .iter()
-            .filter(|(door, _)| *door == Door::Right)
-            .map(|(_, x)| x)
-            .next()
-            .copied()
-            .unwrap()
-            .to_string())
+        let graph = &recursive_graph[&b'T'];
+        let start_door = Door::Left;
+        let start_coord = to_coord(start_door, n);
+        let mut heap = BinaryHeap::from([Reverse((0i64, start_coord, start_door))]);
+        let mut seen = HashMap::new();
+        seen.insert((start_coord, start_door), 0i64);
+        let target = (to_coord(Door::Right, n), Door::Right);
+
+        while let Some(Reverse((curr_cost, flat_i, door))) = heap.pop() {
+            if let Some(&prev_cost) = seen.get(&(flat_i, door))
+                && prev_cost < curr_cost
+            {
+                continue;
+            }
+
+            if (flat_i, door) == target {
+                return Ok(curr_cost.to_string());
+            }
+
+            let subgraph = &node_steps[&graph.as_bytes()[flat_i]];
+            let i = flat_i / n;
+            let j = flat_i % n;
+
+            let graph = if let Some(graph) = subgraph.get(&door) {
+                graph
+            } else {
+                continue;
+            };
+
+            for &(next_door, cost) in graph {
+                let next_cost = curr_cost + cost;
+
+                if (flat_i, next_door) == target {
+                    let next = flat_i;
+                    if let Some(&prev_cost) = seen.get(&(next, next_door))
+                        && prev_cost <= next_cost
+                    {
+                        continue;
+                    }
+
+                    seen.insert((next, next_door), next_cost);
+                    heap.push(Reverse((next_cost, next, next_door)));
+                    continue;
+                }
+
+                let next_cost = next_cost + 1;
+
+                let (d_i, d_j) = match next_door {
+                    Door::Bottom => (1, 0),
+                    Door::Top => (-1, 0),
+                    Door::Left => (0, -1),
+                    Door::Right => (0, 1),
+                };
+
+                let n_i = i as isize + d_i;
+                let n_j = j as isize + d_j;
+                if n_i < 0 || n_j < 0 {
+                    continue;
+                }
+
+                let n_i = n_i as usize;
+                let n_j = n_j as usize;
+                let next = n_i * n + n_j;
+                if n_i >= n || n_j >= n {
+                    continue;
+                }
+
+                let next_door = match next_door {
+                    Door::Bottom => Door::Top,
+                    Door::Top => Door::Bottom,
+                    Door::Left => Door::Right,
+                    Door::Right => Door::Left,
+                };
+
+                if let Some(&prev_cost) = seen.get(&(next, next_door))
+                    && prev_cost <= next_cost
+                {
+                    continue;
+                }
+
+                seen.insert((next, next_door), next_cost);
+                heap.push(Reverse((next_cost, next, next_door)));
+            }
+        }
+
+        Err(Error::InputFileError(InputFileError::InvalidInput(
+            "Could not find answer.".to_string(),
+        )))
     }
 
     fn part_2(&mut self) -> Result<String> {
