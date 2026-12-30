@@ -182,7 +182,7 @@ impl DoorToDoorMap {
         self.cost[j * 4 + i] = cost;
     }
 
-    fn iter_doors(&self, source_door: Door) -> impl Iterator<Item = (Door, i64)> {
+    fn iterate_other_doors(&self, source_door: Door) -> impl Iterator<Item = (Door, i64)> {
         let offset = source_door.to_order() * 4;
         Door::DOORS
             .into_iter()
@@ -411,7 +411,7 @@ where
                         let j = flat_i % n;
 
                         for (next_door, cost) in
-                            node_steps[graph.as_bytes()[flat_i]].iter_doors(door)
+                            node_steps[graph.as_bytes()[flat_i]].iterate_other_doors(door)
                         {
                             let next_cost = curr_cost + cost;
                             let next_state = flatten_index_and_door(flat_i, next_door);
@@ -489,7 +489,8 @@ where
             let i = flat_i / n;
             let j = flat_i % n;
 
-            for (next_door, cost) in node_steps[graph.as_bytes()[flat_i]].iter_doors(door) {
+            for (next_door, cost) in node_steps[graph.as_bytes()[flat_i]].iterate_other_doors(door)
+            {
                 let next_cost = curr_cost + cost;
                 let next_state = flatten_index_and_door(flat_i, next_door);
 
