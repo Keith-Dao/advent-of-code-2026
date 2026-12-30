@@ -120,7 +120,7 @@ impl TryFrom<usize> for Door {
 }
 
 struct DoorToDoorMap {
-    cost: [i64; 4 * 4],
+    cost: [i64; Door::DOORS.len() * Door::DOORS.len()],
 }
 
 impl DoorToDoorMap {
@@ -135,12 +135,12 @@ impl DoorToDoorMap {
     fn insert(&mut self, door_a: Door, door_b: Door, cost: i64) {
         let i = door_a.to_order();
         let j = door_b.to_order();
-        self.cost[i * 4 + j] = cost;
-        self.cost[j * 4 + i] = cost;
+        self.cost[i * Door::DOORS.len() + j] = cost;
+        self.cost[j * Door::DOORS.len() + i] = cost;
     }
 
     fn iterate_other_doors(&self, source_door: Door) -> impl Iterator<Item = (Door, i64)> {
-        let offset = source_door.to_order() * 4;
+        let offset = source_door.to_order() * Door::DOORS.len();
         Door::DOORS
             .into_iter()
             .enumerate()
@@ -259,7 +259,7 @@ where
 
         let mut node_steps = ByteMap::new();
         let mut seen = vec![false; n * n];
-        let mut target_doors = vec![None; 4 * n * n];
+        let mut target_doors = vec![None; n * n * Door::DOORS.len()];
         for door in Door::DOORS {
             target_doors[door.to_grid_index(n)] = Some(door);
         }
