@@ -302,7 +302,7 @@ where
 
         let mut node_steps = U8Map::new();
         let mut seen = vec![false; n * n];
-        let mut target_doors = vec![Door::DOORS[0]; n * n];
+        let mut target_doors = vec![Door::DOORS[0]; 4 * n * n];
         for door in Door::DOORS {
             target_doors[door.to_grid_index(n)] = door;
         }
@@ -363,9 +363,9 @@ where
         let mut heap = BinaryHeap::new();
         let mut new_node_steps = U8Map::new();
         let mut seen = UsizeHashMap::default();
-        let mut targets = vec![Door::DOORS[0]; n * n * 4];
-        for door in Door::DOORS {
-            targets[flatten_index_and_door(door.to_grid_index(n), door)] = door;
+        for door in Door::DOORS.into_iter().rev() {
+            target_doors[door.to_grid_index(n)] = Door::DOORS[0];
+            target_doors[flatten_index_and_door(door.to_grid_index(n), door)] = door;
         }
 
         for _ in 0..8 {
@@ -394,7 +394,7 @@ where
 
                         let (flat_i, door) = unflatten_index_and_door(state);
 
-                        if start_door < targets[state] {
+                        if start_door < target_doors[state] {
                             remaining_targets -= 1;
                             room_steps.insert(start_door, door, curr_cost);
 
@@ -411,7 +411,7 @@ where
                             let next_cost = curr_cost + cost;
                             let next_state = flatten_index_and_door(flat_i, next_door);
 
-                            if start_door < targets[next_state] {
+                            if start_door < target_doors[next_state] {
                                 if let Some(&prev_cost) = seen.get(&next_state)
                                     && prev_cost <= next_cost
                                 {
