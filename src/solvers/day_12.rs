@@ -118,7 +118,7 @@ impl Door {
         }
     }
 
-    fn to_index(&self) -> usize {
+    fn to_order(&self) -> usize {
         match self {
             Door::Top => 0,
             Door::Right => 1,
@@ -158,14 +158,14 @@ impl DoorToDoorMap {
     }
 
     fn insert(&mut self, door_a: Door, door_b: Door, cost: i64) {
-        let i = door_a.to_index();
-        let j = door_b.to_index();
+        let i = door_a.to_order();
+        let j = door_b.to_order();
         self.cost[i * 4 + j] = cost;
         self.cost[j * 4 + i] = cost;
     }
 
     fn iter_doors(&self, source_door: Door) -> impl Iterator<Item = (Door, i64)> {
-        let offset = source_door.to_index() * 4;
+        let offset = source_door.to_order() * 4;
         Door::DOORS
             .into_iter()
             .enumerate()
@@ -175,7 +175,7 @@ impl DoorToDoorMap {
 }
 
 fn flatten_index_and_door(i: usize, door: Door) -> usize {
-    i * Door::DOORS.len() + door.to_index()
+    i * Door::DOORS.len() + door.to_order()
 }
 
 fn unflatten_index_and_door(state: usize) -> (usize, Door) {
