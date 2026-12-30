@@ -348,7 +348,7 @@ where
 
             for (primary_room_id, graph) in recursive_graph.iter() {
                 let mut room_steps = DoorToDoorMap::new();
-                for start_door in Door::DOORS {
+                for (door_i, start_door) in Door::DOORS.into_iter().enumerate() {
                     let start_coord = start_door.to_grid_index(n);
                     let start = flatten_index_and_door(start_coord, start_door);
 
@@ -357,7 +357,11 @@ where
                     seen.clear();
                     seen.insert(start, 0i64);
 
-                    while let Some(Reverse((curr_cost, state))) = heap.pop() {
+                    let mut count = Door::DOORS.len() - 1 - door_i;
+
+                    while let Some(Reverse((curr_cost, state))) = heap.pop()
+                        && count > 0
+                    {
                         if let Some(&prev_cost) = seen.get(&state)
                             && prev_cost < curr_cost
                         {
@@ -368,6 +372,7 @@ where
                         let door = Door::DOORS[state % Door::DOORS.len()];
 
                         if start_door < targets[state] {
+                            count -= 1;
                             room_steps.insert(start_door, door, curr_cost);
 
                             // Similar to the mundane graph, there wont be a shortest path that
