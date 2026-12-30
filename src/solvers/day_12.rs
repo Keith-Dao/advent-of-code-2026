@@ -109,7 +109,7 @@ enum Door {
 impl Door {
     const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
 
-    fn to_coord(&self, n: usize) -> usize {
+    fn to_grid_index(&self, n: usize) -> usize {
         match self {
             Door::Top => n / 2,
             Door::Right => n / 2 * n + n - 1,
@@ -277,13 +277,13 @@ where
         let mut seen = vec![false; n * n];
         let mut target_doors = vec![Door::DOORS[0]; n * n];
         for door in Door::DOORS {
-            target_doors[door.to_coord(n)] = door;
+            target_doors[door.to_grid_index(n)] = door;
         }
 
         for (room_id, graph) in mundane_graph.iter() {
             let mut room_steps = DoorToDoorMap::new();
             for start_door in Door::DOORS {
-                let start_coord = start_door.to_coord(n);
+                let start_coord = start_door.to_grid_index(n);
 
                 let mut queue = VecDeque::from([start_coord]);
                 seen.fill(false);
@@ -340,7 +340,7 @@ where
         let mut seen = UsizeHashMap::default();
         let mut targets = vec![Door::DOORS[0]; n * n * 4];
         for door in Door::DOORS {
-            targets[flatten_index_and_door(door.to_coord(n), door)] = door;
+            targets[flatten_index_and_door(door.to_grid_index(n), door)] = door;
         }
 
         for _ in 0..8 {
@@ -349,7 +349,7 @@ where
             for (primary_room_id, graph) in recursive_graph.iter() {
                 let mut room_steps = DoorToDoorMap::new();
                 for start_door in Door::DOORS {
-                    let start_coord = start_door.to_coord(n);
+                    let start_coord = start_door.to_grid_index(n);
                     let start = flatten_index_and_door(start_coord, start_door);
 
                     heap.clear();
@@ -445,13 +445,13 @@ where
 
         let graph = &recursive_graph[b'T'];
         let start_door = Door::Left;
-        let start_coord = start_door.to_coord(n);
+        let start_coord = start_door.to_grid_index(n);
         let start = flatten_index_and_door(start_coord, start_door);
         heap.clear();
         heap.push(Reverse((0i64, start)));
         seen.clear();
         seen.insert(start, 0i64);
-        let target = flatten_index_and_door(Door::Right.to_coord(n), Door::Right);
+        let target = flatten_index_and_door(Door::Right.to_grid_index(n), Door::Right);
 
         while let Some(Reverse((curr_cost, state))) = heap.pop() {
             if let Some(&prev_cost) = seen.get(&state)
