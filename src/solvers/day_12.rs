@@ -302,9 +302,9 @@ where
 
         let mut node_steps = U8Map::new();
         let mut seen = vec![false; n * n];
-        let mut target_doors = vec![Door::DOORS[0]; 4 * n * n];
+        let mut target_doors = vec![None; 4 * n * n];
         for door in Door::DOORS {
-            target_doors[door.to_grid_index(n)] = door;
+            target_doors[door.to_grid_index(n)] = Some(door);
         }
 
         for (room_id, graph) in mundane_graph.iter() {
@@ -341,9 +341,11 @@ where
                             }
 
                             seen[next] = true;
-                            if start_door < target_doors[next] {
+                            if let Some(next_door) = target_doors[next]
+                                && start_door < next_door
+                            {
                                 remaining_targets -= 1;
-                                room_steps.insert(start_door, target_doors[next], steps);
+                                room_steps.insert(start_door, next_door, steps);
 
                                 // All mundane rooms only have one opening in the middle of each
                                 // side. Thus, there is never a case where there is a shortest path
@@ -364,8 +366,8 @@ where
         let mut new_node_steps = U8Map::new();
         let mut seen = UsizeHashMap::default();
         for door in Door::DOORS.into_iter().rev() {
-            target_doors[door.to_grid_index(n)] = Door::DOORS[0];
-            target_doors[flatten_index_and_door(door.to_grid_index(n), door)] = door;
+            target_doors[door.to_grid_index(n)] = None;
+            target_doors[flatten_index_and_door(door.to_grid_index(n), door)] = Some(door);
         }
 
         for _ in 0..8 {
@@ -394,9 +396,11 @@ where
 
                         let (flat_i, door) = unflatten_index_and_door(state);
 
-                        if start_door < target_doors[state] {
+                        if let Some(next_door) = target_doors[state]
+                            && start_door < next_door
+                        {
                             remaining_targets -= 1;
-                            room_steps.insert(start_door, door, curr_cost);
+                            room_steps.insert(start_door, next_door, curr_cost);
 
                             // Similar to the mundane graph, there wont be a shortest path that
                             // passes through an exit door that is not the target.
@@ -411,7 +415,9 @@ where
                             let next_cost = curr_cost + cost;
                             let next_state = flatten_index_and_door(flat_i, next_door);
 
-                            if start_door < target_doors[next_state] {
+                            if let Some(next_door) = target_doors[next_state]
+                                && start_door < next_door
+                            {
                                 if let Some(&prev_cost) = seen.get(&next_state)
                                     && prev_cost <= next_cost
                                 {
