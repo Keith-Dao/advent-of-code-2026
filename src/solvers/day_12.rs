@@ -307,19 +307,18 @@ where
                         let i = flat_i / n;
                         let j = flat_i % n;
 
-                        for [d_i, d_j] in [0, 1, 0, -1, 0].array_windows() {
-                            let n_i = i as isize + d_i;
-                            let n_j = j as isize + d_j;
-
-                            if 0 > n_i || 0 > n_j {
-                                continue;
-                            }
-
-                            let n_i = n_i as usize;
-                            let n_j = n_j as usize;
-                            let next = n_i * n + n_j;
-                            if n_i >= n || n_j >= n || seen[next] || graph.as_bytes()[next] == WALL
+                        for &[d_i, d_j] in [0, 1, 0, -1, 0].array_windows() {
+                            let next = if let (Some(n_i), Some(n_j)) =
+                                (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                                && n_i < n
+                                && n_j < n
                             {
+                                n_i * n + n_j
+                            } else {
+                                continue;
+                            };
+
+                            if seen[next] || graph.as_bytes()[next] == WALL {
                                 continue;
                             }
 
@@ -415,18 +414,15 @@ where
                                 Door::Right => (0, 1),
                             };
 
-                            let n_i = i as isize + d_i;
-                            let n_j = j as isize + d_j;
-                            if n_i < 0 || n_j < 0 {
+                            let next = if let (Some(n_i), Some(n_j)) =
+                                (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                                && n_i < n
+                                && n_j < n
+                            {
+                                n_i * n + n_j
+                            } else {
                                 continue;
-                            }
-
-                            let n_i = n_i as usize;
-                            let n_j = n_j as usize;
-                            let next = n_i * n + n_j;
-                            if n_i >= n || n_j >= n {
-                                continue;
-                            }
+                            };
 
                             let next_door = match next_door {
                                 Door::Bottom => Door::Top,
@@ -506,18 +502,15 @@ where
                     Door::Right => (0, 1),
                 };
 
-                let n_i = i as isize + d_i;
-                let n_j = j as isize + d_j;
-                if n_i < 0 || n_j < 0 {
+                let next = if let (Some(n_i), Some(n_j)) =
+                    (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                    && n_i < n
+                    && n_j < n
+                {
+                    n_i * n + n_j
+                } else {
                     continue;
-                }
-
-                let n_i = n_i as usize;
-                let n_j = n_j as usize;
-                let next = n_i * n + n_j;
-                if n_i >= n || n_j >= n {
-                    continue;
-                }
+                };
 
                 let next_door = match next_door {
                     Door::Bottom => Door::Top,
