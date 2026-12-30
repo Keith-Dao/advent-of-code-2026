@@ -1,55 +1,10 @@
 //! The day 12 solver.
 
 use super::{Error, InputFileError, InputFileResult, Result};
-use hash::UsizeHashMap;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::Index;
-
-/// Module for the custom hash.
-mod hash {
-    use std::collections::HashMap;
-    use std::hash::{BuildHasher, Hasher};
-
-    /// A simple hash for usize.
-    pub(super) struct UsizeHasher {
-        state: u64,
-    }
-
-    impl Hasher for UsizeHasher {
-        fn write(&mut self, _bytes: &[u8]) {
-            panic!("Invalid usage. Please use write_usize.")
-        }
-
-        fn write_usize(&mut self, i: usize) {
-            let i = i as u64;
-            let mut result = self.state ^ i;
-            result = result.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-            result ^= result >> 32;
-            self.state = result
-        }
-
-        fn finish(&self) -> u64 {
-            self.state
-        }
-    }
-
-    /// The builder for the simple usize hasher.
-    #[derive(Default)]
-    pub(super) struct BuildUsizeHasher;
-
-    impl BuildHasher for BuildUsizeHasher {
-        type Hasher = UsizeHasher;
-
-        fn build_hasher(&self) -> Self::Hasher {
-            UsizeHasher { state: 0 }
-        }
-    }
-
-    /// The type alias for a hashmap using the simple usize hasher.
-    pub(super) type UsizeHashMap<V> = HashMap<usize, V, BuildUsizeHasher>;
-}
 
 struct ByteMap<V> {
     keys: Vec<u8>,
@@ -366,7 +321,7 @@ where
 
         let mut heap = BinaryHeap::new();
         let mut new_node_steps = ByteMap::new();
-        let mut seen = UsizeHashMap::default();
+        let mut seen = vec![i64::MAX; n * n * Door::DOORS.len()];
         for door in Door::DOORS.into_iter().rev() {
             target_doors[door.to_grid_index(n)] = None;
             target_doors[flatten_index_and_door(door.to_grid_index(n), door)] = Some(door);
@@ -383,16 +338,14 @@ where
 
                     heap.clear();
                     heap.push(Reverse((0i64, start)));
-                    seen.clear();
-                    seen.insert(start, 0i64);
+                    seen.fill(i64::MAX);
+                    seen[start] = 0;
                     let mut remaining_targets = Door::DOORS.len() - 1 - door_i;
 
                     while let Some(Reverse((curr_cost, state))) = heap.pop()
                         && remaining_targets > 0
                     {
-                        if let Some(&prev_cost) = seen.get(&state)
-                            && prev_cost < curr_cost
-                        {
+                        if seen[state] < curr_cost {
                             continue;
                         }
 
@@ -421,13 +374,11 @@ where
                             if let Some(next_door) = target_doors[next_state]
                                 && start_door < next_door
                             {
-                                if let Some(&prev_cost) = seen.get(&next_state)
-                                    && prev_cost <= next_cost
-                                {
+                                if seen[next_state] <= next_cost {
                                     continue;
                                 }
 
-                                seen.insert(next_state, next_cost);
+                                seen[next_state] = next_cost;
                                 heap.push(Reverse((next_cost, next_state)));
                                 continue;
                             }
@@ -447,13 +398,11 @@ where
 
                             let next_door = next_door.get_opposite_door();
                             let next_state = flatten_index_and_door(next, next_door);
-                            if let Some(&prev_cost) = seen.get(&next_state)
-                                && prev_cost <= next_cost
-                            {
+                            if seen[next_state] <= next_cost {
                                 continue;
                             }
 
-                            seen.insert(next_state, next_cost);
+                            seen[next_state] = next_cost;
                             heap.push(Reverse((next_cost, next_state)));
                         }
                     }
@@ -471,14 +420,12 @@ where
         let start = flatten_index_and_door(start_coord, start_door);
         heap.clear();
         heap.push(Reverse((0i64, start)));
-        seen.clear();
-        seen.insert(start, 0i64);
+        seen.fill(i64::MAX);
+        seen[start] = 0i64;
         let target = flatten_index_and_door(Door::Right.to_grid_index(n), Door::Right);
 
         while let Some(Reverse((curr_cost, state))) = heap.pop() {
-            if let Some(&prev_cost) = seen.get(&state)
-                && prev_cost < curr_cost
-            {
+            if seen[state] < curr_cost {
                 continue;
             }
 
@@ -497,13 +444,11 @@ where
                 let next_state = flatten_index_and_door(flat_i, next_door);
 
                 if next_state == target {
-                    if let Some(&prev_cost) = seen.get(&next_state)
-                        && prev_cost <= next_cost
-                    {
+                    if seen[next_state] <= next_cost {
                         continue;
                     }
 
-                    seen.insert(next_state, next_cost);
+                    seen[next_state] = next_cost;
                     heap.push(Reverse((next_cost, next_state)));
                     continue;
                 }
@@ -523,13 +468,11 @@ where
 
                 let next_door = next_door.get_opposite_door();
                 let next_state = flatten_index_and_door(next, next_door);
-                if let Some(&prev_cost) = seen.get(&next_state)
-                    && prev_cost <= next_cost
-                {
+                if seen[next_state] <= next_cost {
                     continue;
                 }
 
-                seen.insert(next_state, next_cost);
+                seen[next_state] = next_cost;
                 heap.push(Reverse((next_cost, next_state)));
             }
         }
