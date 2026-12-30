@@ -135,6 +135,15 @@ impl Door {
             Door::Left => (0, -1),
         }
     }
+
+    fn get_opposite_door(&self) -> Self {
+        match self {
+            Door::Top => Door::Bottom,
+            Door::Right => Door::Left,
+            Door::Bottom => Door::Top,
+            Door::Left => Door::Right,
+        }
+    }
 }
 
 impl TryFrom<usize> for Door {
@@ -427,13 +436,7 @@ where
                                 continue;
                             };
 
-                            let next_door = match next_door {
-                                Door::Bottom => Door::Top,
-                                Door::Top => Door::Bottom,
-                                Door::Left => Door::Right,
-                                Door::Right => Door::Left,
-                            };
-
+                            let next_door = next_door.get_opposite_door();
                             let next_state = flatten_index_and_door(next, next_door);
                             if let Some(&prev_cost) = seen.get(&next_state)
                                 && prev_cost <= next_cost
@@ -509,13 +512,7 @@ where
                     continue;
                 };
 
-                let next_door = match next_door {
-                    Door::Bottom => Door::Top,
-                    Door::Top => Door::Bottom,
-                    Door::Left => Door::Right,
-                    Door::Right => Door::Left,
-                };
-
+                let next_door = next_door.get_opposite_door();
                 let next_state = flatten_index_and_door(next, next_door);
                 if let Some(&prev_cost) = seen.get(&next_state)
                     && prev_cost <= next_cost
