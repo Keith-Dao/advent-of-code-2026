@@ -407,11 +407,12 @@ where
                             continue;
                         }
 
-                        let subgraph = &node_steps[graph.as_bytes()[flat_i]];
                         let i = flat_i / n;
                         let j = flat_i % n;
 
-                        for (next_door, cost) in subgraph.iter_doors(door) {
+                        for (next_door, cost) in
+                            node_steps[graph.as_bytes()[flat_i]].iter_doors(door)
+                        {
                             let next_cost = curr_cost + cost;
                             let next_state = flatten_index_and_door(flat_i, next_door);
 
@@ -485,11 +486,10 @@ where
 
             let (flat_i, door) = unflatten_index_and_door(state);
 
-            let subgraph = &node_steps[graph.as_bytes()[flat_i]];
             let i = flat_i / n;
             let j = flat_i % n;
 
-            for (next_door, cost) in subgraph.iter_doors(door) {
+            for (next_door, cost) in node_steps[graph.as_bytes()[flat_i]].iter_doors(door) {
                 let next_cost = curr_cost + cost;
                 let next_state = flatten_index_and_door(flat_i, next_door);
 
