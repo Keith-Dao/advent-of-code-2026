@@ -282,14 +282,14 @@ where
 
         for (room_id, graph) in mundane_graph.iter() {
             let mut room_steps = DoorToDoorMap::new();
-            for start_door in Door::DOORS {
+            for (door_i, start_door) in Door::DOORS.into_iter().enumerate() {
                 let start_coord = start_door.to_grid_index(n);
 
                 let mut queue = VecDeque::from([start_coord]);
                 seen.fill(false);
                 seen[start_coord] = true;
                 let mut steps = 0;
-                let mut count = target_doors.len();
+                let mut count = Door::DOORS.len() - 1 - door_i;
 
                 while count > 0 && !queue.is_empty() {
                     steps += 1;
