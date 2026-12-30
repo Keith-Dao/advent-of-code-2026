@@ -126,6 +126,15 @@ impl Door {
             Door::Left => 3,
         }
     }
+
+    fn get_exit_coordinate_change(&self) -> (isize, isize) {
+        match self {
+            Door::Top => (-1, 0),
+            Door::Right => (0, 1),
+            Door::Bottom => (1, 0),
+            Door::Left => (0, -1),
+        }
+    }
 }
 
 impl TryFrom<usize> for Door {
@@ -407,13 +416,7 @@ where
 
                             let next_cost = next_cost + 1;
 
-                            let (d_i, d_j) = match next_door {
-                                Door::Bottom => (1, 0),
-                                Door::Top => (-1, 0),
-                                Door::Left => (0, -1),
-                                Door::Right => (0, 1),
-                            };
-
+                            let (d_i, d_j) = next_door.get_exit_coordinate_change();
                             let next = if let (Some(n_i), Some(n_j)) =
                                 (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
                                 && n_i < n
@@ -495,13 +498,7 @@ where
 
                 let next_cost = next_cost + 1;
 
-                let (d_i, d_j) = match next_door {
-                    Door::Bottom => (1, 0),
-                    Door::Top => (-1, 0),
-                    Door::Left => (0, -1),
-                    Door::Right => (0, 1),
-                };
-
+                let (d_i, d_j) = next_door.get_exit_coordinate_change();
                 let next = if let (Some(n_i), Some(n_j)) =
                     (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
                     && n_i < n
