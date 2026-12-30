@@ -3,7 +3,7 @@
 use super::{Error, InputFileError, InputFileResult, Result};
 use hash::UsizeHashMap;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::collections::{BinaryHeap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 use std::ops::Index;
 
@@ -107,6 +107,8 @@ enum Door {
 }
 
 impl Door {
+    const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
+
     fn to_coord(&self, n: usize) -> usize {
         match self {
             Door::Top => n / 2,
@@ -115,9 +117,64 @@ impl Door {
             Door::Left => n / 2 * n,
         }
     }
+
+    fn to_index(&self) -> usize {
+        match self {
+            Door::Top => 0,
+            Door::Right => 1,
+            Door::Bottom => 2,
+            Door::Left => 3,
+        }
+    }
+}
+
+impl TryFrom<usize> for Door {
+    type Error = InputFileError;
+
+    fn try_from(value: usize) -> InputFileResult<Self> {
+        match value {
+            0 => Ok(Door::Top),
+            1 => Ok(Door::Right),
+            2 => Ok(Door::Bottom),
+            3 => Ok(Door::Left),
+            _ => Err(InputFileError::InvalidInput(
+                "Invalid door type.".to_string(),
+            )),
+        }
+    }
 }
 
 const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
+
+struct DoorToDoorMap {
+    cost: [i64; 4 * 4],
+}
+
+impl DoorToDoorMap {
+    const SENTINEL: i64 = -1;
+
+    fn new() -> Self {
+        Self {
+            cost: [Self::SENTINEL; _],
+        }
+    }
+
+    fn insert(&mut self, door_a: Door, door_b: Door, cost: i64) {
+        let i = door_a.to_index();
+        let j = door_b.to_index();
+        self.cost[i * 4 + j] = cost;
+        self.cost[j * 4 + i] = cost;
+    }
+
+    fn iter_doors(&self, source_door: Door) -> impl Iterator<Item = (Door, i64)> {
+        let offset = source_door.to_index() * 4;
+        Door::DOORS
+            .into_iter()
+            .enumerate()
+            .filter(move |&(i, _)| self.cost[offset + i] != Self::SENTINEL)
+            .map(move |(i, door)| (door, self.cost[offset + i]))
+    }
+}
 
 struct Room {
     name: u8,
@@ -222,7 +279,7 @@ where
         }
 
         for (room_id, graph) in mundane_graph.iter() {
-            let mut room_steps = HashMap::new();
+            let mut room_steps = DoorToDoorMap::new();
             for start_door in DOORS {
                 let start_coord = start_door.to_coord(n);
 
@@ -259,14 +316,7 @@ where
                             if start_door < target_doors[next] {
                                 count -= 1;
 
-                                room_steps
-                                    .entry(start_door)
-                                    .or_insert(Vec::new())
-                                    .push((target_doors[next], steps));
-                                room_steps
-                                    .entry(target_doors[next])
-                                    .or_insert(Vec::new())
-                                    .push((start_door, steps));
+                                room_steps.insert(start_door, target_doors[next], steps);
 
                                 // All mundane rooms only have one opening in the middle of each
                                 // side. Thus, there is never a case where there is a shortest path
@@ -295,7 +345,7 @@ where
             new_node_steps.clear();
 
             for (primary_room_id, graph) in recursive_graph.iter() {
-                let mut room_steps = HashMap::new();
+                let mut room_steps = DoorToDoorMap::new();
                 for start_door in DOORS {
                     let start_coord = start_door.to_coord(n);
 
@@ -312,14 +362,7 @@ where
                         }
 
                         if start_door < targets[flat_i * 4 + door as usize] {
-                            room_steps
-                                .entry(start_door)
-                                .or_insert(Vec::new())
-                                .push((door, curr_cost));
-                            room_steps
-                                .entry(door)
-                                .or_insert(Vec::new())
-                                .push((start_door, curr_cost));
+                            room_steps.insert(start_door, door, curr_cost);
 
                             // Similar to the mundane graph, there wont be a shortest path that
                             // passes through an exit door that is not the target.
@@ -330,13 +373,7 @@ where
                         let i = flat_i / n;
                         let j = flat_i % n;
 
-                        let graph = if let Some(graph) = subgraph.get(&door) {
-                            graph
-                        } else {
-                            continue;
-                        };
-
-                        for &(next_door, cost) in graph {
+                        for (next_door, cost) in subgraph.iter_doors(door) {
                             let next_cost = curr_cost + cost;
 
                             if start_door < targets[flat_i * 4 + next_door as usize] {
@@ -423,13 +460,7 @@ where
             let i = flat_i / n;
             let j = flat_i % n;
 
-            let graph = if let Some(graph) = subgraph.get(&door) {
-                graph
-            } else {
-                continue;
-            };
-
-            for &(next_door, cost) in graph {
+            for (next_door, cost) in subgraph.iter_doors(door) {
                 let next_cost = curr_cost + cost;
 
                 if (flat_i, next_door) == target {
