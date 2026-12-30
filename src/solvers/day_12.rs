@@ -52,40 +52,42 @@ mod hash {
 }
 
 struct ByteMap<V> {
-    keys: [usize; 256],
+    keys: Vec<u8>,
+    value_index: [usize; 256],
     values: Vec<V>,
 }
 
 impl<V> ByteMap<V> {
     fn new() -> Self {
         Self {
-            keys: [usize::MAX; 256],
+            keys: Vec::with_capacity(256),
+            value_index: [usize::MAX; 256],
             values: Vec::new(),
         }
     }
 
     fn insert(&mut self, key: u8, value: V) {
         let i = key as usize;
-        if self.keys[i] == usize::MAX {
-            self.keys[i] = self.values.len();
-            self.values.push(value);
+        if self.value_index[i] != usize::MAX {
+            self.values[self.value_index[i]] = value;
             return;
         }
 
-        self.values[self.keys[i]] = value;
+        self.value_index[i] = self.values.len();
+        self.values.push(value);
+        self.keys.push(key);
     }
 
     fn clear(&mut self) {
-        self.keys.fill(usize::MAX);
+        self.keys.clear();
+        self.value_index.fill(usize::MAX);
         self.values.clear();
     }
 
     fn iter(&self) -> impl Iterator<Item = (u8, &V)> {
         self.keys
             .iter()
-            .enumerate()
-            .filter(|&(_, &j)| j != usize::MAX)
-            .map(|(i, &j)| (i as u8, &self.values[j]))
+            .map(|&i| (i, &self.values[self.value_index[i as usize]]))
     }
 }
 
@@ -94,7 +96,7 @@ impl<V> Index<u8> for ByteMap<V> {
 
     fn index(&self, index: u8) -> &Self::Output {
         let i = index as usize;
-        &self.values[self.keys[i]]
+        &self.values[self.value_index[i]]
     }
 }
 
