@@ -3,7 +3,7 @@
 use super::{Error, InputFileError, InputFileResult, Result};
 use hash::UsizeHashMap;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 
 /// Module for the custom hash.
@@ -236,6 +236,11 @@ where
         let mut heap = BinaryHeap::new();
         let mut new_node_steps = HashMap::default();
         let mut seen = UsizeHashMap::default();
+        let mut targets = vec![DOORS[0]; n * n * 4];
+        for door in DOORS {
+            targets[to_coord(door, n) * 4 + door as usize] = door;
+        }
+
         for _ in 0..8 {
             new_node_steps.clear();
 
@@ -243,11 +248,6 @@ where
                 let mut room_steps = HashMap::new();
                 for start_door in DOORS {
                     let start_coord = to_coord(start_door, n);
-                    let target_doors = DOORS
-                        .into_iter()
-                        .filter(|&door| start_door < door)
-                        .map(|door| to_coord(door, n) * 4 + door as usize)
-                        .collect::<HashSet<_>>();
 
                     heap.clear();
                     heap.push(Reverse((0i64, start_coord, start_door)));
@@ -261,7 +261,7 @@ where
                             continue;
                         }
 
-                        if target_doors.contains(&(flat_i * 4 + door as usize)) {
+                        if start_door < targets[flat_i * 4 + door as usize] {
                             room_steps
                                 .entry(start_door)
                                 .or_insert(Vec::new())
@@ -289,7 +289,7 @@ where
                         for &(next_door, cost) in graph {
                             let next_cost = curr_cost + cost;
 
-                            if target_doors.contains(&(flat_i * 4 + next_door as usize)) {
+                            if start_door < targets[flat_i * 4 + next_door as usize] {
                                 let next = flat_i;
                                 if let Some(&prev_cost) = seen.get(&(next * 4 + next_door as usize))
                                     && prev_cost <= next_cost
