@@ -188,8 +188,11 @@ where
             node_steps.insert(room_id, room_steps);
         }
 
+        let mut heap = BinaryHeap::new();
+        let mut new_node_steps = HashMap::new();
+        let mut seen = HashMap::new();
         for _ in 0..8 {
-            let mut new_node_steps = HashMap::new();
+            new_node_steps.clear();
 
             for (&primary_room_id, graph) in &recursive_graph {
                 let mut room_steps = HashMap::new();
@@ -201,8 +204,9 @@ where
                         .map(|door| (to_coord(door, n), door))
                         .collect::<HashSet<_>>();
 
-                    let mut heap = BinaryHeap::from([Reverse((0i64, start_coord, start_door))]);
-                    let mut seen = HashMap::new();
+                    heap.clear();
+                    heap.push(Reverse((0i64, start_coord, start_door)));
+                    seen.clear();
                     seen.insert((start_coord, start_door), 0i64);
 
                     while let Some(Reverse((curr_cost, flat_i, door))) = heap.pop() {
@@ -297,14 +301,15 @@ where
                 new_node_steps.insert(primary_room_id, room_steps);
             }
 
-            node_steps = new_node_steps;
+            std::mem::swap(&mut node_steps, &mut new_node_steps);
         }
 
         let graph = &recursive_graph[&b'T'];
         let start_door = Door::Left;
         let start_coord = to_coord(start_door, n);
-        let mut heap = BinaryHeap::from([Reverse((0i64, start_coord, start_door))]);
-        let mut seen = HashMap::new();
+        heap.clear();
+        heap.push(Reverse((0i64, start_coord, start_door)));
+        seen.clear();
         seen.insert((start_coord, start_door), 0i64);
         let target = (to_coord(Door::Right, n), Door::Right);
 
