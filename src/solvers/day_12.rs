@@ -1,9 +1,54 @@
 //! The day 12 solver.
 
 use super::{Error, InputFileError, InputFileResult, Result};
+use hash::UsizeHashMap;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
+
+/// Module for the custom hash.
+mod hash {
+    use std::collections::HashMap;
+    use std::hash::{BuildHasher, Hasher};
+
+    /// A simple hash for usize.
+    pub(super) struct UsizeHasher {
+        state: u64,
+    }
+
+    impl Hasher for UsizeHasher {
+        fn write(&mut self, _bytes: &[u8]) {
+            panic!("Invalid usage. Please use write_usize.")
+        }
+
+        fn write_usize(&mut self, i: usize) {
+            let i = i as u64;
+            let mut result = self.state ^ i;
+            result = result.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            result ^= result >> 32;
+            self.state = result
+        }
+
+        fn finish(&self) -> u64 {
+            self.state
+        }
+    }
+
+    /// The builder for the simple usize hasher.
+    #[derive(Default)]
+    pub(super) struct BuildUsizeHasher;
+
+    impl BuildHasher for BuildUsizeHasher {
+        type Hasher = UsizeHasher;
+
+        fn build_hasher(&self) -> Self::Hasher {
+            UsizeHasher { state: 0 }
+        }
+    }
+
+    /// The type alias for a hashmap using the simple usize hasher.
+    pub(super) type UsizeHashMap<V> = HashMap<usize, V, BuildUsizeHasher>;
+}
 
 #[derive(Debug, PartialEq, Hash, Eq, Clone, Copy, PartialOrd, Ord)]
 enum Door {
@@ -189,8 +234,8 @@ where
         }
 
         let mut heap = BinaryHeap::new();
-        let mut new_node_steps = HashMap::new();
-        let mut seen = HashMap::new();
+        let mut new_node_steps = HashMap::default();
+        let mut seen = UsizeHashMap::default();
         for _ in 0..8 {
             new_node_steps.clear();
 
