@@ -178,6 +178,13 @@ fn flatten_index_and_door(i: usize, door: Door) -> usize {
     i * Door::DOORS.len() + door.to_index()
 }
 
+fn unflatten_index_and_door(state: usize) -> (usize, Door) {
+    (
+        state / Door::DOORS.len(),
+        Door::DOORS[state % Door::DOORS.len()],
+    )
+}
+
 struct Room {
     name: u8,
     width: usize,
@@ -366,8 +373,7 @@ where
                             continue;
                         }
 
-                        let flat_i = state / Door::DOORS.len();
-                        let door = Door::DOORS[state % Door::DOORS.len()];
+                        let (flat_i, door) = unflatten_index_and_door(state);
 
                         if start_door < targets[state] {
                             remaining_targets -= 1;
@@ -467,8 +473,7 @@ where
                 return Ok(curr_cost.to_string());
             }
 
-            let flat_i = state / Door::DOORS.len();
-            let door = Door::DOORS[state % Door::DOORS.len()];
+            let (flat_i, door) = unflatten_index_and_door(state);
 
             let subgraph = &node_steps[graph.as_bytes()[flat_i]];
             let i = flat_i / n;
