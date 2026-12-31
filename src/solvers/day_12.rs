@@ -336,7 +336,9 @@ fn get_mundane_exit_costs(
         while remaining_targets > 0 && !queue.is_empty() {
             steps += 1;
             for _ in 0..queue.len() {
-                let flat_i = queue.pop_front().unwrap();
+                let flat_i = queue
+                    .pop_front()
+                    .expect("Queue size is checked by the for loop.");
                 let i = flat_i / room_width;
                 let j = flat_i % room_width;
 
