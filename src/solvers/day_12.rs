@@ -220,6 +220,53 @@ fn parse_one_room<R: BufRead>(
     }))
 }
 
+struct UnionFind {
+    parents: Vec<usize>,
+    sizes: Vec<usize>,
+}
+
+impl UnionFind {
+    fn new(n: usize) -> Self {
+        Self {
+            parents: (0..n).collect(),
+            sizes: vec![1; n],
+        }
+    }
+
+    fn find(&mut self, mut x: usize) -> usize {
+        while x != self.parents[x] {
+            self.parents[x] = self.parents[self.parents[x]];
+            x = self.parents[x]
+        }
+
+        x
+    }
+
+    fn union(&mut self, x: usize, y: usize) -> bool {
+        let mut x = self.find(x);
+        let mut y = self.find(y);
+
+        if x == y {
+            return false;
+        }
+
+        if self.sizes[x] < self.sizes[y] {
+            (x, y) = (y, x);
+        }
+
+        self.parents[y] = x;
+        self.sizes[x] += self.sizes[y];
+
+        true
+    }
+
+    fn clear(&mut self) {
+        self.sizes.fill(1);
+        self.parents.clear();
+        self.parents.extend(0..self.sizes.len());
+    }
+}
+
 const WALL: u8 = b'#';
 
 /// Day 12 solver.
@@ -322,9 +369,72 @@ where
         let mut heap = BinaryHeap::new();
         let mut new_node_steps = ByteMap::new();
         let mut seen = vec![i64::MAX; n * n * Door::DOORS.len()];
+        let mut uf = UnionFind::new(seen.len());
         for door in Door::DOORS.into_iter().rev() {
             target_doors[door.to_grid_index(n)] = None;
             target_doors[flatten_index_and_door(door.to_grid_index(n), door)] = Some(door);
+        }
+
+        // The recursive graph maintains its exit point relations throughout all recursions.
+        // Additionally, some exit points can never be connected to each other. Pre-compute the
+        // number of connected exit points to early stop when all costs have been determined.
+        let mut available_targets = ByteMap::new();
+        for (primary_room_id, graph) in recursive_graph.iter() {
+            uf.clear();
+            for flat_i in 0..(n * n) {
+                let i = flat_i / n;
+                let j = flat_i % n;
+
+                for door in Door::DOORS {
+                    let current_state = flatten_index_and_door(flat_i, door);
+
+                    for (next_door, _) in
+                        node_steps[graph.as_bytes()[flat_i]].iterate_other_doors(door)
+                    {
+                        if next_door <= door {
+                            continue;
+                        }
+
+                        let next_state = flatten_index_and_door(flat_i, next_door);
+                        uf.union(current_state, next_state);
+                    }
+
+                    let (d_i, d_j) = door.get_exit_coordinate_change();
+                    let next = if let (Some(n_i), Some(n_j)) =
+                        (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                        && n_i < n
+                        && n_j < n
+                    {
+                        n_i * n + n_j
+                    } else {
+                        continue;
+                    };
+
+                    let next_door = door.get_opposite_door();
+                    let next_state = flatten_index_and_door(next, next_door);
+                    uf.union(current_state, next_state);
+                }
+            }
+
+            available_targets.insert(
+                primary_room_id,
+                Door::DOORS
+                    .into_iter()
+                    .map(|start_door| {
+                        Door::DOORS
+                            .into_iter()
+                            .filter(|&door| {
+                                start_door < door
+                                    && uf.find(flatten_index_and_door(
+                                        start_door.to_grid_index(n),
+                                        start_door,
+                                    )) == uf
+                                        .find(flatten_index_and_door(door.to_grid_index(n), door))
+                            })
+                            .count()
+                    })
+                    .collect::<Vec<_>>(),
+            );
         }
 
         for _ in 0..8 {
@@ -340,7 +450,7 @@ where
                     heap.push(Reverse((0i64, start)));
                     seen.fill(i64::MAX);
                     seen[start] = 0;
-                    let mut remaining_targets = Door::DOORS.len() - 1 - door_i;
+                    let mut remaining_targets = available_targets[primary_room_id][door_i];
 
                     while let Some(Reverse((curr_cost, state))) = heap.pop()
                         && remaining_targets > 0
