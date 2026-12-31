@@ -145,12 +145,16 @@ mod inputs {
         pub(super) const EXITS: [Exit; 4] = [Exit::Top, Exit::Right, Exit::Bottom, Exit::Left];
 
         /// Convert the exit to its flattened index in the grid.
-        pub(super) fn to_grid_index(&self, n: usize) -> usize {
+        ///
+        /// Assumptions:
+        ///
+        /// It is assumed the room is square.
+        pub(super) fn to_grid_index(&self, room_width: usize) -> usize {
             match self {
-                Exit::Top => n / 2,
-                Exit::Right => n / 2 * n + n - 1,
-                Exit::Bottom => (n - 1) * n + n / 2,
-                Exit::Left => n / 2 * n,
+                Exit::Top => room_width / 2,
+                Exit::Right => room_width / 2 * room_width + room_width - 1,
+                Exit::Bottom => (room_width - 1) * room_width + room_width / 2,
+                Exit::Left => room_width / 2 * room_width,
             }
         }
 
@@ -246,6 +250,7 @@ fn parse_one_room<R: BufRead>(
         return Ok(None);
     }
 
+    // All room names are a single byte and follow the same format.
     let room = buffer.as_bytes()[6];
 
     // Blank line
@@ -312,12 +317,12 @@ fn get_mundane_exit_costs(
     seen: &mut Vec<bool>,
     mundane_graph: &String,
     exit_order: &Vec<Option<Exit>>,
-    n: usize,
+    room_width: usize,
 ) -> ExitCostMatrix {
     let mut exit_costs = ExitCostMatrix::new();
 
     for start_exit in Exit::EXITS {
-        let start_coord = start_exit.to_grid_index(n);
+        let start_coord = start_exit.to_grid_index(room_width);
 
         queue.clear();
         queue.push_back(start_coord);
@@ -332,16 +337,16 @@ fn get_mundane_exit_costs(
             steps += 1;
             for _ in 0..queue.len() {
                 let flat_i = queue.pop_front().unwrap();
-                let i = flat_i / n;
-                let j = flat_i % n;
+                let i = flat_i / room_width;
+                let j = flat_i % room_width;
 
                 for &[d_i, d_j] in [0, 1, 0, -1, 0].array_windows() {
                     let next = if let (Some(n_i), Some(n_j)) =
                         (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                        && n_i < n
-                        && n_j < n
+                        && n_i < room_width
+                        && n_j < room_width
                     {
-                        n_i * n + n_j
+                        n_i * room_width + n_j
                     } else {
                         continue;
                     };
@@ -383,17 +388,17 @@ fn get_mundane_exit_costs(
 fn get_room_exit_target_counts(
     recursive_graph: &ByteMap<String>,
     room_exit_costs: &ByteMap<ExitCostMatrix>,
-    n: usize,
+    room_width: usize,
 ) -> ByteMap<[usize; 4]> {
-    let mut uf = UnionFind::new(n * n * Exit::EXITS.len());
+    let mut uf = UnionFind::new(room_width * room_width * Exit::EXITS.len());
     let mut room_exit_target_counts = ByteMap::new();
 
     for (room_id, graph) in recursive_graph.iter() {
         uf.clear();
 
-        for flat_i in 0..(n * n) {
-            let i = flat_i / n;
-            let j = flat_i % n;
+        for flat_i in 0..(room_width * room_width) {
+            let i = flat_i / room_width;
+            let j = flat_i % room_width;
 
             for exit in Exit::EXITS {
                 let current_state = encode_state(flat_i, exit);
@@ -412,10 +417,10 @@ fn get_room_exit_target_counts(
                 let (d_i, d_j) = exit.get_exit_coordinate_change();
                 let next = if let (Some(n_i), Some(n_j)) =
                     (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                    && n_i < n
-                    && n_j < n
+                    && n_i < room_width
+                    && n_j < room_width
                 {
-                    n_i * n + n_j
+                    n_i * room_width + n_j
                 } else {
                     continue;
                 };
@@ -428,11 +433,11 @@ fn get_room_exit_target_counts(
 
         let mut target_counts = [0; Exit::EXITS.len()];
         for start_exit in Exit::EXITS {
-            let current_state = encode_state(start_exit.to_grid_index(n), start_exit);
+            let current_state = encode_state(start_exit.to_grid_index(room_width), start_exit);
             target_counts[start_exit.to_order()] = Exit::EXITS[start_exit.to_order() + 1..]
                 .into_iter()
                 .filter(|&&exit| {
-                    let next_state = encode_state(exit.to_grid_index(n), exit);
+                    let next_state = encode_state(exit.to_grid_index(room_width), exit);
                     uf.find(current_state) == uf.find(next_state)
                 })
                 .count();
@@ -453,12 +458,12 @@ fn get_recursive_exit_costs(
     recursive_graph: &String,
     exit_order: &Vec<Option<Exit>>,
     exit_target_counts: &[usize; 4],
-    n: usize,
+    room_width: usize,
 ) -> ExitCostMatrix {
     let mut exit_costs = ExitCostMatrix::new();
 
     for start_exit in Exit::EXITS {
-        let start_coord = start_exit.to_grid_index(n);
+        let start_coord = start_exit.to_grid_index(room_width);
         let start = encode_state(start_coord, start_exit);
 
         heap.clear();
@@ -489,8 +494,8 @@ fn get_recursive_exit_costs(
                 continue;
             }
 
-            let i = flat_i / n;
-            let j = flat_i % n;
+            let i = flat_i / room_width;
+            let j = flat_i % room_width;
 
             for (next_exit, cost) in
                 room_exit_costs[recursive_graph.as_bytes()[flat_i]].iterate_other_exits(exit)
@@ -515,10 +520,10 @@ fn get_recursive_exit_costs(
                 let (d_i, d_j) = next_exit.get_exit_coordinate_change();
                 let next = if let (Some(n_i), Some(n_j)) =
                     (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                    && n_i < n
-                    && n_j < n
+                    && n_i < room_width
+                    && n_j < room_width
                 {
-                    n_i * n + n_j
+                    n_i * room_width + n_j
                 } else {
                     continue;
                 };
@@ -545,7 +550,7 @@ fn get_exact_cost(
     seen: &mut Vec<i64>,
     room_exit_costs: &ByteMap<ExitCostMatrix>,
     recursive_graph: &String,
-    n: usize,
+    room_width: usize,
     start: usize,
     end: usize,
 ) -> Result<String> {
@@ -565,8 +570,8 @@ fn get_exact_cost(
 
         let (flat_i, exit) = decode_state(state);
 
-        let i = flat_i / n;
-        let j = flat_i % n;
+        let i = flat_i / room_width;
+        let j = flat_i % room_width;
 
         for (next_exit, cost) in
             room_exit_costs[recursive_graph.as_bytes()[flat_i]].iterate_other_exits(exit)
@@ -589,10 +594,10 @@ fn get_exact_cost(
             let (d_i, d_j) = next_exit.get_exit_coordinate_change();
             let next = if let (Some(n_i), Some(n_j)) =
                 (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                && n_i < n
-                && n_j < n
+                && n_i < room_width
+                && n_j < room_width
             {
-                n_i * n + n_j
+                n_i * room_width + n_j
             } else {
                 continue;
             };
@@ -641,7 +646,7 @@ where
         let mut recursive_graph = ByteMap::new();
         let mut queue = VecDeque::new();
         let mut room_exit_costs = ByteMap::new();
-        let n;
+        let room_width;
         let mut exit_order;
         let mut seen;
 
@@ -650,18 +655,24 @@ where
                 InputFileError::InvalidInput("Missing room from input.".to_string())
             })?;
 
-            n = room.width;
+            room_width = room.width;
             recursive_graph.insert(room.name, room.recursive_graph);
 
-            exit_order = vec![None; n * n * Exit::EXITS.len()];
+            exit_order = vec![None; room_width * room_width * Exit::EXITS.len()];
             for exit in Exit::EXITS {
-                exit_order[exit.to_grid_index(n)] = Some(exit);
+                exit_order[exit.to_grid_index(room_width)] = Some(exit);
             }
-            seen = vec![false; n * n];
+            seen = vec![false; room_width * room_width];
 
             room_exit_costs.insert(
                 room.name,
-                get_mundane_exit_costs(&mut queue, &mut seen, &room.mundane_graph, &exit_order, n),
+                get_mundane_exit_costs(
+                    &mut queue,
+                    &mut seen,
+                    &room.mundane_graph,
+                    &exit_order,
+                    room_width,
+                ),
             );
         }
 
@@ -669,21 +680,27 @@ where
             recursive_graph.insert(room.name, room.recursive_graph);
             room_exit_costs.insert(
                 room.name,
-                get_mundane_exit_costs(&mut queue, &mut seen, &room.mundane_graph, &exit_order, n),
+                get_mundane_exit_costs(
+                    &mut queue,
+                    &mut seen,
+                    &room.mundane_graph,
+                    &exit_order,
+                    room_width,
+                ),
             );
         }
 
         let room_exit_target_counts =
-            get_room_exit_target_counts(&recursive_graph, &room_exit_costs, n);
+            get_room_exit_target_counts(&recursive_graph, &room_exit_costs, room_width);
 
         let mut heap = BinaryHeap::new();
         let mut new_room_exit_costs = ByteMap::new();
-        let mut seen = vec![i64::MAX; n * n * Exit::EXITS.len()];
+        let mut seen = vec![i64::MAX; room_width * room_width * Exit::EXITS.len()];
         for exit in Exit::EXITS {
-            exit_order[exit.to_grid_index(n)] = None;
+            exit_order[exit.to_grid_index(room_width)] = None;
         }
         for exit in Exit::EXITS {
-            exit_order[encode_state(exit.to_grid_index(n), exit)] = Some(exit);
+            exit_order[encode_state(exit.to_grid_index(room_width), exit)] = Some(exit);
         }
 
         for _ in 0..8 {
@@ -697,7 +714,7 @@ where
                     graph,
                     &exit_order,
                     &room_exit_target_counts[room_id],
-                    n,
+                    room_width,
                 );
                 new_room_exit_costs.insert(room_id, exit_costs);
             }
@@ -705,14 +722,14 @@ where
             std::mem::swap(&mut room_exit_costs, &mut new_room_exit_costs);
         }
 
-        let start = encode_state(Exit::Left.to_grid_index(n), Exit::Left);
-        let end = encode_state(Exit::Right.to_grid_index(n), Exit::Right);
+        let start = encode_state(Exit::Left.to_grid_index(room_width), Exit::Left);
+        let end = encode_state(Exit::Right.to_grid_index(room_width), Exit::Right);
         get_exact_cost(
             &mut heap,
             &mut seen,
             &room_exit_costs,
             &recursive_graph[b'T'],
-            n,
+            room_width,
             start,
             end,
         )
