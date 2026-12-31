@@ -368,28 +368,38 @@ where
     fn part_1(&mut self) -> Result<String> {
         let mut buffer = String::new();
         let mut recursive_graph = ByteMap::new();
-        let mut mundane_graph = ByteMap::new();
-        let mut n = 0;
+        let mut queue = VecDeque::new();
+        let mut room_exit_costs = ByteMap::new();
+        let n;
+        let mut exit_order;
+        let mut seen;
+
+        {
+            let room = parse_one_room(&mut self.reader, &mut buffer)?.ok_or_else(|| {
+                InputFileError::InvalidInput("Missing room from input.".to_string())
+            })?;
+
+            n = room.width;
+            recursive_graph.insert(room.name, room.recursive_graph);
+
+            exit_order = vec![None; n * n * Exit::EXITS.len()];
+            for exit in Exit::EXITS {
+                exit_order[exit.to_grid_index(n)] = Some(exit);
+            }
+            seen = vec![false; n * n];
+
+            room_exit_costs.insert(
+                room.name,
+                get_mundane_exit_costs(&mut queue, &mut seen, &room.mundane_graph, &exit_order, n),
+            );
+        }
 
         while let Some(room) = parse_one_room(&mut self.reader, &mut buffer)? {
             recursive_graph.insert(room.name, room.recursive_graph);
-            mundane_graph.insert(room.name, room.mundane_graph);
-            n = room.width;
-        }
-
-        let mut queue = VecDeque::new();
-        let mut room_exit_costs = ByteMap::new();
-        let mut seen = vec![false; n * n];
-        let mut exit_order = vec![None; n * n * Exit::EXITS.len()];
-        for exit in Exit::EXITS {
-            exit_order[exit.to_grid_index(n)] = Some(exit);
-        }
-
-        for (room_id, graph) in mundane_graph.iter() {
             room_exit_costs.insert(
-                room_id,
-                get_mundane_exit_costs(&mut queue, &mut seen, &graph, &exit_order, n),
-            )
+                room.name,
+                get_mundane_exit_costs(&mut queue, &mut seen, &room.mundane_graph, &exit_order, n),
+            );
         }
 
         let mut heap = BinaryHeap::new();
