@@ -340,6 +340,78 @@ fn get_mundane_exit_costs(
     exit_costs
 }
 
+// Get the exit target counts for each room.
+//
+// Note:
+//
+// The recursive graph maintains its exit point relations throughout all recursions.Additionally,
+// some exit points can never be connected to each other. Pre-compute the number of connected exit
+// points to early stop when all costs have been determined.
+#[inline]
+fn get_room_exit_target_counts(
+    recursive_graph: &ByteMap<String>,
+    room_exit_costs: &ByteMap<ExitCostMatrix>,
+    n: usize,
+) -> ByteMap<[usize; 4]> {
+    let mut uf = UnionFind::new(n * n * Exit::EXITS.len());
+    let mut room_exit_target_counts = ByteMap::new();
+
+    for (room_id, graph) in recursive_graph.iter() {
+        uf.clear();
+
+        for flat_i in 0..(n * n) {
+            let i = flat_i / n;
+            let j = flat_i % n;
+
+            for exit in Exit::EXITS {
+                let current_state = encode_state(flat_i, exit);
+
+                for (next_exit, _) in
+                    room_exit_costs[graph.as_bytes()[flat_i]].iterate_other_exits(exit)
+                {
+                    if next_exit <= exit {
+                        continue;
+                    }
+
+                    let next_state = encode_state(flat_i, next_exit);
+                    uf.union(current_state, next_state);
+                }
+
+                let (d_i, d_j) = exit.get_exit_coordinate_change();
+                let next = if let (Some(n_i), Some(n_j)) =
+                    (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                    && n_i < n
+                    && n_j < n
+                {
+                    n_i * n + n_j
+                } else {
+                    continue;
+                };
+
+                let next_exit = exit.get_opposite();
+                let next_state = encode_state(next, next_exit);
+                uf.union(current_state, next_state);
+            }
+        }
+
+        let mut target_counts = [0; Exit::EXITS.len()];
+        for start_exit in Exit::EXITS {
+            let current_state = encode_state(start_exit.to_grid_index(n), start_exit);
+            target_counts[start_exit.to_order()] = Exit::EXITS[start_exit.to_order() + 1..]
+                .into_iter()
+                .filter(|&&exit| {
+                    let next_state = encode_state(exit.to_grid_index(n), exit);
+                    uf.find(current_state) == uf.find(next_state)
+                })
+                .count();
+        }
+
+        room_exit_target_counts.insert(room_id, target_counts);
+    }
+
+    room_exit_target_counts
+}
+
 const WALL: u8 = b'#';
 
 /// Day 12 solver.
@@ -402,72 +474,15 @@ where
             );
         }
 
+        let room_exit_target_counts =
+            get_room_exit_target_counts(&recursive_graph, &room_exit_costs, n);
+
         let mut heap = BinaryHeap::new();
         let mut new_room_exit_costs = ByteMap::new();
         let mut seen = vec![i64::MAX; n * n * Exit::EXITS.len()];
-        let mut uf = UnionFind::new(seen.len());
         for exit in Exit::EXITS.into_iter().rev() {
             exit_order[exit.to_grid_index(n)] = None;
             exit_order[encode_state(exit.to_grid_index(n), exit)] = Some(exit);
-        }
-
-        // The recursive graph maintains its exit point relations throughout all recursions.
-        // Additionally, some exit points can never be connected to each other. Pre-compute the
-        // number of connected exit points to early stop when all costs have been determined.
-        let mut room_exit_target_counts = ByteMap::new();
-        for (room_id, graph) in recursive_graph.iter() {
-            uf.clear();
-            for flat_i in 0..(n * n) {
-                let i = flat_i / n;
-                let j = flat_i % n;
-
-                for exit in Exit::EXITS {
-                    let current_state = encode_state(flat_i, exit);
-
-                    for (next_exit, _) in
-                        room_exit_costs[graph.as_bytes()[flat_i]].iterate_other_exits(exit)
-                    {
-                        if next_exit <= exit {
-                            continue;
-                        }
-
-                        let next_state = encode_state(flat_i, next_exit);
-                        uf.union(current_state, next_state);
-                    }
-
-                    let (d_i, d_j) = exit.get_exit_coordinate_change();
-                    let next = if let (Some(n_i), Some(n_j)) =
-                        (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                        && n_i < n
-                        && n_j < n
-                    {
-                        n_i * n + n_j
-                    } else {
-                        continue;
-                    };
-
-                    let next_exit = exit.get_opposite();
-                    let next_state = encode_state(next, next_exit);
-                    uf.union(current_state, next_state);
-                }
-            }
-
-            room_exit_target_counts.insert(
-                room_id,
-                Exit::EXITS
-                    .into_iter()
-                    .map(|start_exit| {
-                        let current_state = encode_state(start_exit.to_grid_index(n), start_exit);
-                        Exit::EXITS[start_exit.to_order() + 1..]
-                            .into_iter()
-                            .filter(|&&exit| {
-                                let next_state = encode_state(exit.to_grid_index(n), exit);
-                                uf.find(current_state) == uf.find(next_state)
-                            })
-                            .count()
-                    })
-                    .collect::<Vec<_>>(),
-            );
         }
 
         for _ in 0..8 {
