@@ -157,22 +157,6 @@ impl Exit {
     }
 }
 
-impl TryFrom<usize> for Exit {
-    type Error = InputFileError;
-
-    fn try_from(value: usize) -> InputFileResult<Self> {
-        match value {
-            0 => Ok(Exit::Top),
-            1 => Ok(Exit::Right),
-            2 => Ok(Exit::Bottom),
-            3 => Ok(Exit::Left),
-            _ => Err(InputFileError::InvalidInput(
-                "Invalid exit type.".to_string(),
-            )),
-        }
-    }
-}
-
 struct ExitCostMatrix {
     cost: [i64; Exit::EXITS.len() * Exit::EXITS.len()],
 }
