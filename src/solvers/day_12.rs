@@ -505,6 +505,80 @@ fn get_recursive_exit_costs(
     exit_costs
 }
 
+#[inline]
+fn get_exact_cost(
+    heap: &mut BinaryHeap<Reverse<(i64, usize)>>,
+    seen: &mut Vec<i64>,
+    room_exit_costs: &ByteMap<ExitCostMatrix>,
+    recursive_graph: &String,
+    n: usize,
+    start: usize,
+    end: usize,
+) -> Result<String> {
+    heap.clear();
+    heap.push(Reverse((0i64, start)));
+    seen.fill(i64::MAX);
+    seen[start] = 0i64;
+
+    while let Some(Reverse((curr_cost, state))) = heap.pop() {
+        if seen[state] < curr_cost {
+            continue;
+        }
+
+        if state == end {
+            return Ok(curr_cost.to_string());
+        }
+
+        let (flat_i, exit) = decode_state(state);
+
+        let i = flat_i / n;
+        let j = flat_i % n;
+
+        for (next_exit, cost) in
+            room_exit_costs[recursive_graph.as_bytes()[flat_i]].iterate_other_exits(exit)
+        {
+            let next_cost = curr_cost + cost;
+            let next_state = encode_state(flat_i, next_exit);
+
+            if next_state == end {
+                if seen[next_state] <= next_cost {
+                    continue;
+                }
+
+                seen[next_state] = next_cost;
+                heap.push(Reverse((next_cost, next_state)));
+                continue;
+            }
+
+            let next_cost = next_cost + 1;
+
+            let (d_i, d_j) = next_exit.get_exit_coordinate_change();
+            let next = if let (Some(n_i), Some(n_j)) =
+                (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                && n_i < n
+                && n_j < n
+            {
+                n_i * n + n_j
+            } else {
+                continue;
+            };
+
+            let next_exit = next_exit.get_opposite();
+            let next_state = encode_state(next, next_exit);
+            if seen[next_state] <= next_cost {
+                continue;
+            }
+
+            seen[next_state] = next_cost;
+            heap.push(Reverse((next_cost, next_state)));
+        }
+    }
+
+    Err(Error::InputFileError(InputFileError::InvalidInput(
+        "Could not find answer.".to_string(),
+    )))
+}
+
 const WALL: u8 = b'#';
 
 /// Day 12 solver.
@@ -599,73 +673,17 @@ where
             std::mem::swap(&mut room_exit_costs, &mut new_room_exit_costs);
         }
 
-        let graph = &recursive_graph[b'T'];
-        let start_exit = Exit::Left;
-        let start_coord = start_exit.to_grid_index(n);
-        let start = encode_state(start_coord, start_exit);
-        heap.clear();
-        heap.push(Reverse((0i64, start)));
-        seen.fill(i64::MAX);
-        seen[start] = 0i64;
-        let target = encode_state(Exit::Right.to_grid_index(n), Exit::Right);
-
-        while let Some(Reverse((curr_cost, state))) = heap.pop() {
-            if seen[state] < curr_cost {
-                continue;
-            }
-
-            if state == target {
-                return Ok(curr_cost.to_string());
-            }
-
-            let (flat_i, exit) = decode_state(state);
-
-            let i = flat_i / n;
-            let j = flat_i % n;
-
-            for (next_exit, cost) in
-                room_exit_costs[graph.as_bytes()[flat_i]].iterate_other_exits(exit)
-            {
-                let next_cost = curr_cost + cost;
-                let next_state = encode_state(flat_i, next_exit);
-
-                if next_state == target {
-                    if seen[next_state] <= next_cost {
-                        continue;
-                    }
-
-                    seen[next_state] = next_cost;
-                    heap.push(Reverse((next_cost, next_state)));
-                    continue;
-                }
-
-                let next_cost = next_cost + 1;
-
-                let (d_i, d_j) = next_exit.get_exit_coordinate_change();
-                let next = if let (Some(n_i), Some(n_j)) =
-                    (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                    && n_i < n
-                    && n_j < n
-                {
-                    n_i * n + n_j
-                } else {
-                    continue;
-                };
-
-                let next_exit = next_exit.get_opposite();
-                let next_state = encode_state(next, next_exit);
-                if seen[next_state] <= next_cost {
-                    continue;
-                }
-
-                seen[next_state] = next_cost;
-                heap.push(Reverse((next_cost, next_state)));
-            }
-        }
-
-        Err(Error::InputFileError(InputFileError::InvalidInput(
-            "Could not find answer.".to_string(),
-        )))
+        let start = encode_state(Exit::Left.to_grid_index(n), Exit::Left);
+        let end = encode_state(Exit::Right.to_grid_index(n), Exit::Right);
+        get_exact_cost(
+            &mut heap,
+            &mut seen,
+            &room_exit_costs,
+            &recursive_graph[b'T'],
+            n,
+            start,
+            end,
+        )
     }
 
     fn part_2(&mut self) -> Result<String> {
