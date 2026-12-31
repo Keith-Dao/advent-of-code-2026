@@ -2,6 +2,7 @@
 
 use super::{Error, InputFileError, InputFileResult, Result};
 use byte_map::ByteMap;
+use inputs::{Exit, Room};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
@@ -109,51 +110,60 @@ mod union_find {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]
-enum Exit {
-    Top,
-    Right,
-    Bottom,
-    Left,
-}
+mod inputs {
+    #[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]
+    pub(super) enum Exit {
+        Top,
+        Right,
+        Bottom,
+        Left,
+    }
 
-impl Exit {
-    const EXITS: [Exit; 4] = [Exit::Top, Exit::Right, Exit::Bottom, Exit::Left];
+    impl Exit {
+        pub(super) const EXITS: [Exit; 4] = [Exit::Top, Exit::Right, Exit::Bottom, Exit::Left];
 
-    fn to_grid_index(&self, n: usize) -> usize {
-        match self {
-            Exit::Top => n / 2,
-            Exit::Right => n / 2 * n + n - 1,
-            Exit::Bottom => (n - 1) * n + n / 2,
-            Exit::Left => n / 2 * n,
+        pub(super) fn to_grid_index(&self, n: usize) -> usize {
+            match self {
+                Exit::Top => n / 2,
+                Exit::Right => n / 2 * n + n - 1,
+                Exit::Bottom => (n - 1) * n + n / 2,
+                Exit::Left => n / 2 * n,
+            }
+        }
+
+        pub(super) fn to_order(&self) -> usize {
+            match self {
+                Exit::Top => 0,
+                Exit::Right => 1,
+                Exit::Bottom => 2,
+                Exit::Left => 3,
+            }
+        }
+
+        pub(super) fn get_exit_coordinate_change(&self) -> (isize, isize) {
+            match self {
+                Exit::Top => (-1, 0),
+                Exit::Right => (0, 1),
+                Exit::Bottom => (1, 0),
+                Exit::Left => (0, -1),
+            }
+        }
+
+        pub(super) fn get_opposite(&self) -> Self {
+            match self {
+                Exit::Top => Exit::Bottom,
+                Exit::Right => Exit::Left,
+                Exit::Bottom => Exit::Top,
+                Exit::Left => Exit::Right,
+            }
         }
     }
 
-    fn to_order(&self) -> usize {
-        match self {
-            Exit::Top => 0,
-            Exit::Right => 1,
-            Exit::Bottom => 2,
-            Exit::Left => 3,
-        }
-    }
-
-    fn get_exit_coordinate_change(&self) -> (isize, isize) {
-        match self {
-            Exit::Top => (-1, 0),
-            Exit::Right => (0, 1),
-            Exit::Bottom => (1, 0),
-            Exit::Left => (0, -1),
-        }
-    }
-
-    fn get_opposite(&self) -> Self {
-        match self {
-            Exit::Top => Exit::Bottom,
-            Exit::Right => Exit::Left,
-            Exit::Bottom => Exit::Top,
-            Exit::Left => Exit::Right,
-        }
+    pub(super) struct Room {
+        pub(super) name: u8,
+        pub(super) width: usize,
+        pub(super) recursive_graph: String,
+        pub(super) mundane_graph: String,
     }
 }
 
@@ -185,24 +195,6 @@ impl ExitCostMatrix {
             .filter(move |&(i, _)| self.cost[offset + i] != Self::SENTINEL)
             .map(move |(i, exit)| (exit, self.cost[offset + i]))
     }
-}
-
-fn encode_state(i: usize, exit: Exit) -> usize {
-    i * Exit::EXITS.len() + exit.to_order()
-}
-
-fn decode_state(state: usize) -> (usize, Exit) {
-    (
-        state / Exit::EXITS.len(),
-        Exit::EXITS[state % Exit::EXITS.len()],
-    )
-}
-
-struct Room {
-    name: u8,
-    width: usize,
-    recursive_graph: String,
-    mundane_graph: String,
 }
 
 fn parse_one_room<R: BufRead>(
@@ -256,6 +248,17 @@ fn parse_one_room<R: BufRead>(
         recursive_graph,
         mundane_graph,
     }))
+}
+
+fn encode_state(i: usize, exit: Exit) -> usize {
+    i * Exit::EXITS.len() + exit.to_order()
+}
+
+fn decode_state(state: usize) -> (usize, Exit) {
+    (
+        state / Exit::EXITS.len(),
+        Exit::EXITS[state % Exit::EXITS.len()],
+    )
 }
 
 #[inline]
