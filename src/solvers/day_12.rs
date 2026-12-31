@@ -250,10 +250,12 @@ fn parse_one_room<R: BufRead>(
     }))
 }
 
+#[inline]
 fn encode_state(i: usize, exit: Exit) -> usize {
     i * Exit::EXITS.len() + exit.to_order()
 }
 
+#[inline]
 fn decode_state(state: usize) -> (usize, Exit) {
     (
         state / Exit::EXITS.len(),
