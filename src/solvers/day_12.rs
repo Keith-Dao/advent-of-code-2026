@@ -1,57 +1,111 @@
 //! The day 12 solver.
 
 use super::{Error, InputFileError, InputFileResult, Result};
+use byte_map::ByteMap;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
-use std::ops::Index;
+use union_find::UnionFind;
 
-struct ByteMap<V> {
-    keys: Vec<u8>,
-    value_index: [usize; 256],
-    values: Vec<V>,
-}
+mod byte_map {
+    use std::ops::Index;
 
-impl<V> ByteMap<V> {
-    fn new() -> Self {
-        Self {
-            keys: Vec::with_capacity(256),
-            value_index: [usize::MAX; 256],
-            values: Vec::new(),
+    pub(super) struct ByteMap<V> {
+        keys: Vec<u8>,
+        value_index: [usize; 256],
+        values: Vec<V>,
+    }
+
+    impl<V> ByteMap<V> {
+        pub(super) fn new() -> Self {
+            Self {
+                keys: Vec::with_capacity(256),
+                value_index: [usize::MAX; 256],
+                values: Vec::new(),
+            }
+        }
+
+        pub(super) fn insert(&mut self, key: u8, value: V) {
+            let i = key as usize;
+            if self.value_index[i] != usize::MAX {
+                self.values[self.value_index[i]] = value;
+                return;
+            }
+
+            self.value_index[i] = self.values.len();
+            self.values.push(value);
+            self.keys.push(key);
+        }
+
+        pub(super) fn clear(&mut self) {
+            self.keys.clear();
+            self.value_index.fill(usize::MAX);
+            self.values.clear();
+        }
+
+        pub(super) fn iter(&self) -> impl Iterator<Item = (u8, &V)> {
+            self.keys
+                .iter()
+                .map(|&i| (i, &self.values[self.value_index[i as usize]]))
         }
     }
 
-    fn insert(&mut self, key: u8, value: V) {
-        let i = key as usize;
-        if self.value_index[i] != usize::MAX {
-            self.values[self.value_index[i]] = value;
-            return;
+    impl<V> Index<u8> for ByteMap<V> {
+        type Output = V;
+
+        fn index(&self, index: u8) -> &Self::Output {
+            let i = index as usize;
+            &self.values[self.value_index[i]]
         }
-
-        self.value_index[i] = self.values.len();
-        self.values.push(value);
-        self.keys.push(key);
-    }
-
-    fn clear(&mut self) {
-        self.keys.clear();
-        self.value_index.fill(usize::MAX);
-        self.values.clear();
-    }
-
-    fn iter(&self) -> impl Iterator<Item = (u8, &V)> {
-        self.keys
-            .iter()
-            .map(|&i| (i, &self.values[self.value_index[i as usize]]))
     }
 }
 
-impl<V> Index<u8> for ByteMap<V> {
-    type Output = V;
+mod union_find {
+    pub(super) struct UnionFind {
+        parents: Vec<usize>,
+        sizes: Vec<usize>,
+    }
 
-    fn index(&self, index: u8) -> &Self::Output {
-        let i = index as usize;
-        &self.values[self.value_index[i]]
+    impl UnionFind {
+        pub(super) fn new(n: usize) -> Self {
+            Self {
+                parents: (0..n).collect(),
+                sizes: vec![1; n],
+            }
+        }
+
+        pub(super) fn find(&mut self, mut x: usize) -> usize {
+            while x != self.parents[x] {
+                self.parents[x] = self.parents[self.parents[x]];
+                x = self.parents[x]
+            }
+
+            x
+        }
+
+        pub(super) fn union(&mut self, x: usize, y: usize) -> bool {
+            let mut x = self.find(x);
+            let mut y = self.find(y);
+
+            if x == y {
+                return false;
+            }
+
+            if self.sizes[x] < self.sizes[y] {
+                (x, y) = (y, x);
+            }
+
+            self.parents[y] = x;
+            self.sizes[x] += self.sizes[y];
+
+            true
+        }
+
+        pub(super) fn clear(&mut self) {
+            self.sizes.fill(1);
+            self.parents.clear();
+            self.parents.extend(0..self.sizes.len());
+        }
     }
 }
 
@@ -218,53 +272,6 @@ fn parse_one_room<R: BufRead>(
         recursive_graph,
         mundane_graph,
     }))
-}
-
-struct UnionFind {
-    parents: Vec<usize>,
-    sizes: Vec<usize>,
-}
-
-impl UnionFind {
-    fn new(n: usize) -> Self {
-        Self {
-            parents: (0..n).collect(),
-            sizes: vec![1; n],
-        }
-    }
-
-    fn find(&mut self, mut x: usize) -> usize {
-        while x != self.parents[x] {
-            self.parents[x] = self.parents[self.parents[x]];
-            x = self.parents[x]
-        }
-
-        x
-    }
-
-    fn union(&mut self, x: usize, y: usize) -> bool {
-        let mut x = self.find(x);
-        let mut y = self.find(y);
-
-        if x == y {
-            return false;
-        }
-
-        if self.sizes[x] < self.sizes[y] {
-            (x, y) = (y, x);
-        }
-
-        self.parents[y] = x;
-        self.sizes[x] += self.sizes[y];
-
-        true
-    }
-
-    fn clear(&mut self) {
-        self.sizes.fill(1);
-        self.parents.clear();
-        self.parents.extend(0..self.sizes.len());
-    }
 }
 
 const WALL: u8 = b'#';
