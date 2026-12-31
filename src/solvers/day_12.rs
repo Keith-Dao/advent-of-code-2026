@@ -480,8 +480,10 @@ where
         let mut heap = BinaryHeap::new();
         let mut new_room_exit_costs = ByteMap::new();
         let mut seen = vec![i64::MAX; n * n * Exit::EXITS.len()];
-        for exit in Exit::EXITS.into_iter().rev() {
+        for exit in Exit::EXITS {
             exit_order[exit.to_grid_index(n)] = None;
+        }
+        for exit in Exit::EXITS {
             exit_order[encode_state(exit.to_grid_index(n), exit)] = Some(exit);
         }
 
