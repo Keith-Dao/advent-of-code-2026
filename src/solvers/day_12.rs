@@ -274,6 +274,72 @@ fn parse_one_room<R: BufRead>(
     }))
 }
 
+#[inline]
+fn get_mundane_exit_costs(
+    queue: &mut VecDeque<usize>,
+    seen: &mut Vec<bool>,
+    mundane_graph: &String,
+    exit_order: &Vec<Option<Exit>>,
+    n: usize,
+) -> ExitCostMatrix {
+    let mut exit_costs = ExitCostMatrix::new();
+
+    for start_exit in Exit::EXITS {
+        let start_coord = start_exit.to_grid_index(n);
+
+        queue.clear();
+        queue.push_back(start_coord);
+
+        seen.fill(false);
+        seen[start_coord] = true;
+
+        let mut steps = 0;
+        let mut remaining_targets = Exit::EXITS.len() - 1 - start_exit.to_order();
+
+        while remaining_targets > 0 && !queue.is_empty() {
+            steps += 1;
+            for _ in 0..queue.len() {
+                let flat_i = queue.pop_front().unwrap();
+                let i = flat_i / n;
+                let j = flat_i % n;
+
+                for &[d_i, d_j] in [0, 1, 0, -1, 0].array_windows() {
+                    let next = if let (Some(n_i), Some(n_j)) =
+                        (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                        && n_i < n
+                        && n_j < n
+                    {
+                        n_i * n + n_j
+                    } else {
+                        continue;
+                    };
+
+                    if seen[next] || mundane_graph.as_bytes()[next] == WALL {
+                        continue;
+                    }
+
+                    seen[next] = true;
+                    if let Some(next_exit) = exit_order[next]
+                        && start_exit < next_exit
+                    {
+                        remaining_targets -= 1;
+                        exit_costs.insert(start_exit, next_exit, steps);
+
+                        // All mundane rooms only have one opening in the middle of each
+                        // side. Thus, there is never a case where there is a shortest path
+                        // that crosses an exit that is not the target exit.
+                        continue;
+                    }
+
+                    queue.push_back(next);
+                }
+            }
+        }
+    }
+
+    exit_costs
+}
+
 const WALL: u8 = b'#';
 
 /// Day 12 solver.
@@ -320,60 +386,10 @@ where
         }
 
         for (room_id, graph) in mundane_graph.iter() {
-            let mut exit_costs = ExitCostMatrix::new();
-
-            for start_exit in Exit::EXITS {
-                let start_coord = start_exit.to_grid_index(n);
-
-                queue.clear();
-                queue.push_back(start_coord);
-                seen.fill(false);
-                seen[start_coord] = true;
-                let mut steps = 0;
-                let mut remaining_targets = Exit::EXITS.len() - 1 - start_exit.to_order();
-
-                while remaining_targets > 0 && !queue.is_empty() {
-                    steps += 1;
-                    for _ in 0..queue.len() {
-                        let flat_i = queue.pop_front().unwrap();
-                        let i = flat_i / n;
-                        let j = flat_i % n;
-
-                        for &[d_i, d_j] in [0, 1, 0, -1, 0].array_windows() {
-                            let next = if let (Some(n_i), Some(n_j)) =
-                                (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                                && n_i < n
-                                && n_j < n
-                            {
-                                n_i * n + n_j
-                            } else {
-                                continue;
-                            };
-
-                            if seen[next] || graph.as_bytes()[next] == WALL {
-                                continue;
-                            }
-
-                            seen[next] = true;
-                            if let Some(next_exit) = exit_order[next]
-                                && start_exit < next_exit
-                            {
-                                remaining_targets -= 1;
-                                exit_costs.insert(start_exit, next_exit, steps);
-
-                                // All mundane rooms only have one opening in the middle of each
-                                // side. Thus, there is never a case where there is a shortest path
-                                // that crosses an exit that is not the target exit.
-                                continue;
-                            }
-
-                            queue.push_back(next);
-                        }
-                    }
-                }
-            }
-
-            room_exit_costs.insert(room_id, exit_costs);
+            room_exit_costs.insert(
+                room_id,
+                get_mundane_exit_costs(&mut queue, &mut seen, &graph, &exit_order, n),
+            )
         }
 
         let mut heap = BinaryHeap::new();
