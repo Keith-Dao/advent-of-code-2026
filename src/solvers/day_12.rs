@@ -259,7 +259,7 @@ fn parse_one_room<R: BufRead>(
     buffer.clear();
     let mut room_width = 0;
     let mut last_length = 0;
-    while reader.read_line(buffer)? > 1 {
+    while reader.read_line(buffer)? > 0 {
         buffer.truncate(buffer.trim_end().len());
         if buffer.len() == last_length {
             break;
