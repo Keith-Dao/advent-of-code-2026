@@ -313,14 +313,14 @@ where
 
         for (room_id, graph) in mundane_graph.iter() {
             let mut room_steps = DoorToDoorMap::new();
-            for (door_i, start_door) in Door::DOORS.into_iter().enumerate() {
+            for start_door in Door::DOORS {
                 let start_coord = start_door.to_grid_index(n);
 
                 let mut queue = VecDeque::from([start_coord]);
                 seen.fill(false);
                 seen[start_coord] = true;
                 let mut steps = 0;
-                let mut remaining_targets = Door::DOORS.len() - 1 - door_i;
+                let mut remaining_targets = Door::DOORS.len() - 1 - start_door.to_order();
 
                 while remaining_targets > 0 && !queue.is_empty() {
                     steps += 1;
@@ -442,7 +442,7 @@ where
 
             for (primary_room_id, graph) in recursive_graph.iter() {
                 let mut room_steps = DoorToDoorMap::new();
-                for (door_i, start_door) in Door::DOORS.into_iter().enumerate() {
+                for start_door in Door::DOORS {
                     let start_coord = start_door.to_grid_index(n);
                     let start = flatten_index_and_door(start_coord, start_door);
 
@@ -450,7 +450,8 @@ where
                     heap.push(Reverse((0i64, start)));
                     seen.fill(i64::MAX);
                     seen[start] = 0;
-                    let mut remaining_targets = available_targets[primary_room_id][door_i];
+                    let mut remaining_targets =
+                        available_targets[primary_room_id][start_door.to_order()];
 
                     while let Some(Reverse((curr_cost, state))) = heap.pop()
                         && remaining_targets > 0
