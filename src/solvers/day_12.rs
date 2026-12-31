@@ -717,7 +717,7 @@ where
     }
 
     fn part_2(&mut self) -> Result<String> {
-        Ok(String::new())
+        Ok("N/A".to_string())
     }
 }
 
