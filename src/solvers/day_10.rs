@@ -81,11 +81,18 @@ fn load_next_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileRes
     grid.clear();
 
     let mut row_length = 0;
-    while reader.read_line(grid)? > 1 {
+    let mut last_length = 0;
+    while reader.read_line(grid)? > 0 {
         grid.truncate(grid.trim_end().len());
+        if grid.len() == last_length {
+            break;
+        }
+
         if row_length == 0 {
             row_length = grid.len();
         }
+
+        last_length = grid.len();
     }
 
     Ok(row_length)
