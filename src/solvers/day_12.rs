@@ -23,11 +23,13 @@ mod byte_map {
     }
 
     impl<V> ByteMap<V> {
+        const SENTINEL: usize = usize::MAX;
+
         /// Create a new byte map.
         pub(super) fn new() -> Self {
             Self {
                 keys: Vec::with_capacity(256),
-                value_index: [usize::MAX; 256],
+                value_index: [Self::SENTINEL; 256],
                 values: Vec::new(),
             }
         }
@@ -35,7 +37,7 @@ mod byte_map {
         /// Insert a new value at the given key.
         pub(super) fn insert(&mut self, key: u8, value: V) {
             let i = key as usize;
-            if self.value_index[i] != usize::MAX {
+            if self.value_index[i] != Self::SENTINEL {
                 self.values[self.value_index[i]] = value;
                 return;
             }
@@ -48,7 +50,7 @@ mod byte_map {
         /// Clear the mapping.
         pub(super) fn clear(&mut self) {
             self.keys.clear();
-            self.value_index.fill(usize::MAX);
+            self.value_index.fill(Self::SENTINEL);
             self.values.clear();
         }
 
