@@ -421,15 +421,14 @@ where
                 Door::DOORS
                     .into_iter()
                     .map(|start_door| {
-                        Door::DOORS
+                        let current_state =
+                            flatten_index_and_door(start_door.to_grid_index(n), start_door);
+                        Door::DOORS[start_door.to_order() + 1..]
                             .into_iter()
-                            .filter(|&door| {
-                                start_door < door
-                                    && uf.find(flatten_index_and_door(
-                                        start_door.to_grid_index(n),
-                                        start_door,
-                                    )) == uf
-                                        .find(flatten_index_and_door(door.to_grid_index(n), door))
+                            .filter(|&&door| {
+                                let next_state =
+                                    flatten_index_and_door(door.to_grid_index(n), door);
+                                uf.find(current_state) == uf.find(next_state)
                             })
                             .count()
                     })
