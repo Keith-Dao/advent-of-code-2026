@@ -311,6 +311,7 @@ where
             n = room.width;
         }
 
+        let mut queue = VecDeque::new();
         let mut room_exit_costs = ByteMap::new();
         let mut seen = vec![false; n * n];
         let mut exit_order = vec![None; n * n * Exit::EXITS.len()];
@@ -324,7 +325,8 @@ where
             for start_exit in Exit::EXITS {
                 let start_coord = start_exit.to_grid_index(n);
 
-                let mut queue = VecDeque::from([start_coord]);
+                queue.clear();
+                queue.push_back(start_coord);
                 seen.fill(false);
                 seen[start_coord] = true;
                 let mut steps = 0;
