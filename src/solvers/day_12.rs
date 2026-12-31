@@ -315,8 +315,8 @@ fn decode_state(state: usize) -> (usize, Exit) {
 fn get_mundane_exit_costs(
     queue: &mut VecDeque<usize>,
     seen: &mut Vec<bool>,
-    mundane_graph: &String,
-    exit_order: &Vec<Option<Exit>>,
+    mundane_graph: &str,
+    exit_order: &[Option<Exit>],
     room_width: usize,
 ) -> ExitCostMatrix {
     let mut exit_costs = ExitCostMatrix::new();
@@ -457,8 +457,8 @@ fn get_recursive_exit_costs(
     heap: &mut BinaryHeap<Reverse<(i64, usize)>>,
     seen: &mut Vec<i64>,
     room_exit_costs: &ByteMap<ExitCostMatrix>,
-    recursive_graph: &String,
-    exit_order: &Vec<Option<Exit>>,
+    recursive_graph: &str,
+    exit_order: &[Option<Exit>],
     exit_target_counts: &[usize; 4],
     room_width: usize,
 ) -> ExitCostMatrix {
@@ -551,7 +551,7 @@ fn get_exact_cost(
     heap: &mut BinaryHeap<Reverse<(i64, usize)>>,
     seen: &mut Vec<i64>,
     room_exit_costs: &ByteMap<ExitCostMatrix>,
-    recursive_graph: &String,
+    recursive_graph: &str,
     room_width: usize,
     start: usize,
     end: usize,
