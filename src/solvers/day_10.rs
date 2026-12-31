@@ -81,11 +81,18 @@ fn load_next_grid<R: BufRead>(reader: &mut R, grid: &mut String) -> InputFileRes
     grid.clear();
 
     let mut row_length = 0;
-    while reader.read_line(grid)? > 1 {
+    let mut last_length = 0;
+    while reader.read_line(grid)? > 0 {
         grid.truncate(grid.trim_end().len());
+        if grid.len() == last_length {
+            break;
+        }
+
         if row_length == 0 {
             row_length = grid.len();
         }
+
+        last_length = grid.len();
     }
 
     Ok(row_length)
@@ -177,8 +184,9 @@ fn solve_part_2(grid: &str, row_length: usize) -> i64 {
 
         result
     };
-    let convert_state_to_coordinate = |mut state: u128| -> Vec<usize> {
-        let mut result = Vec::with_capacity(num_robots);
+    let convert_state_to_coordinate = |result: &mut Vec<usize>, mut state: u128| {
+        result.clear();
+
         let mut offset = 1;
         for _ in 0..num_robots {
             let robot_state = (state & mask) as usize;
@@ -188,8 +196,6 @@ fn solve_part_2(grid: &str, row_length: usize) -> i64 {
             result.push(i * row_length + j);
             offset += room_width;
         }
-
-        result
     };
 
     let initial_robot_state = convert_coordinate_to_state(&robots);
@@ -241,23 +247,25 @@ fn solve_part_2(grid: &str, row_length: usize) -> i64 {
         0,
         initial_robot_state,
     ))]);
+
+    let mut robots = Vec::with_capacity(num_robots);
+    let mut new_robots = Vec::with_capacity(num_robots);
+
     while let Some(Reverse((_, steps, state))) = heap.pop() {
         if state == target_state {
             return steps;
         }
 
-        let robots = convert_state_to_coordinate(state);
+        convert_state_to_coordinate(&mut robots, state);
         let steps = steps + 1;
 
         for d_i in get_direction_changes(row_length) {
-            let new_robots = robots
-                .iter()
-                .map(|&i| {
-                    let n_i = i.wrapping_add_signed(d_i);
-                    let c = grid.as_bytes()[n_i];
-                    if c == CRYSTAL { i } else { n_i }
-                })
-                .collect::<Vec<_>>();
+            new_robots.clear();
+            new_robots.extend(robots.iter().map(|&i| {
+                let n_i = i.wrapping_add_signed(d_i);
+                let c = grid.as_bytes()[n_i];
+                if c == CRYSTAL { i } else { n_i }
+            }));
 
             let new_cost = steps + estimate_remaining_cost(&new_robots);
             let new_state = convert_coordinate_to_state(&new_robots);
