@@ -412,6 +412,99 @@ fn get_room_exit_target_counts(
     room_exit_target_counts
 }
 
+#[inline]
+fn get_recursive_exit_costs(
+    heap: &mut BinaryHeap<Reverse<(i64, usize)>>,
+    seen: &mut Vec<i64>,
+    room_exit_costs: &ByteMap<ExitCostMatrix>,
+    recursive_graph: &String,
+    exit_order: &Vec<Option<Exit>>,
+    exit_target_counts: &[usize; 4],
+    n: usize,
+) -> ExitCostMatrix {
+    let mut exit_costs = ExitCostMatrix::new();
+
+    for start_exit in Exit::EXITS {
+        let start_coord = start_exit.to_grid_index(n);
+        let start = encode_state(start_coord, start_exit);
+
+        heap.clear();
+        heap.push(Reverse((0i64, start)));
+
+        seen.fill(i64::MAX);
+        seen[start] = 0;
+
+        let mut remaining_targets = exit_target_counts[start_exit.to_order()];
+
+        while let Some(Reverse((curr_cost, state))) = heap.pop()
+            && remaining_targets > 0
+        {
+            if seen[state] < curr_cost {
+                continue;
+            }
+
+            let (flat_i, exit) = decode_state(state);
+
+            if let Some(next_exit) = exit_order[state]
+                && start_exit < next_exit
+            {
+                remaining_targets -= 1;
+                exit_costs.insert(start_exit, next_exit, curr_cost);
+
+                // Similar to the mundane graph, there wont be a shortest path that passes through
+                // an exit that is not the target.
+                continue;
+            }
+
+            let i = flat_i / n;
+            let j = flat_i % n;
+
+            for (next_exit, cost) in
+                room_exit_costs[recursive_graph.as_bytes()[flat_i]].iterate_other_exits(exit)
+            {
+                let next_cost = curr_cost + cost;
+                let next_state = encode_state(flat_i, next_exit);
+
+                if let Some(next_exit) = exit_order[next_state]
+                    && start_exit < next_exit
+                {
+                    if seen[next_state] <= next_cost {
+                        continue;
+                    }
+
+                    seen[next_state] = next_cost;
+                    heap.push(Reverse((next_cost, next_state)));
+                    continue;
+                }
+
+                let next_cost = next_cost + 1;
+
+                let (d_i, d_j) = next_exit.get_exit_coordinate_change();
+                let next = if let (Some(n_i), Some(n_j)) =
+                    (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
+                    && n_i < n
+                    && n_j < n
+                {
+                    n_i * n + n_j
+                } else {
+                    continue;
+                };
+
+                let next_exit = next_exit.get_opposite();
+                let next_state = encode_state(next, next_exit);
+                if seen[next_state] <= next_cost {
+                    continue;
+                }
+
+                seen[next_state] = next_cost;
+                heap.push(Reverse((next_cost, next_state)));
+            }
+        }
+    }
+
+    exit_costs
+}
+
 const WALL: u8 = b'#';
 
 /// Day 12 solver.
@@ -491,85 +584,15 @@ where
             new_room_exit_costs.clear();
 
             for (room_id, graph) in recursive_graph.iter() {
-                let mut exit_costs = ExitCostMatrix::new();
-
-                for start_exit in Exit::EXITS {
-                    let start_coord = start_exit.to_grid_index(n);
-                    let start = encode_state(start_coord, start_exit);
-
-                    heap.clear();
-                    heap.push(Reverse((0i64, start)));
-                    seen.fill(i64::MAX);
-                    seen[start] = 0;
-                    let mut remaining_targets =
-                        room_exit_target_counts[room_id][start_exit.to_order()];
-
-                    while let Some(Reverse((curr_cost, state))) = heap.pop()
-                        && remaining_targets > 0
-                    {
-                        if seen[state] < curr_cost {
-                            continue;
-                        }
-
-                        let (flat_i, exit) = decode_state(state);
-
-                        if let Some(next_exit) = exit_order[state]
-                            && start_exit < next_exit
-                        {
-                            remaining_targets -= 1;
-                            exit_costs.insert(start_exit, next_exit, curr_cost);
-
-                            // Similar to the mundane graph, there wont be a shortest path that
-                            // passes through an exit that is not the target.
-                            continue;
-                        }
-
-                        let i = flat_i / n;
-                        let j = flat_i % n;
-
-                        for (next_exit, cost) in
-                            room_exit_costs[graph.as_bytes()[flat_i]].iterate_other_exits(exit)
-                        {
-                            let next_cost = curr_cost + cost;
-                            let next_state = encode_state(flat_i, next_exit);
-
-                            if let Some(next_exit) = exit_order[next_state]
-                                && start_exit < next_exit
-                            {
-                                if seen[next_state] <= next_cost {
-                                    continue;
-                                }
-
-                                seen[next_state] = next_cost;
-                                heap.push(Reverse((next_cost, next_state)));
-                                continue;
-                            }
-
-                            let next_cost = next_cost + 1;
-
-                            let (d_i, d_j) = next_exit.get_exit_coordinate_change();
-                            let next = if let (Some(n_i), Some(n_j)) =
-                                (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
-                                && n_i < n
-                                && n_j < n
-                            {
-                                n_i * n + n_j
-                            } else {
-                                continue;
-                            };
-
-                            let next_exit = next_exit.get_opposite();
-                            let next_state = encode_state(next, next_exit);
-                            if seen[next_state] <= next_cost {
-                                continue;
-                            }
-
-                            seen[next_state] = next_cost;
-                            heap.push(Reverse((next_cost, next_state)));
-                        }
-                    }
-                }
-
+                let exit_costs = get_recursive_exit_costs(
+                    &mut heap,
+                    &mut seen,
+                    &room_exit_costs,
+                    graph,
+                    &exit_order,
+                    &room_exit_target_counts[room_id],
+                    n,
+                );
                 new_room_exit_costs.insert(room_id, exit_costs);
             }
 
