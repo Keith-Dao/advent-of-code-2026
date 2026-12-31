@@ -2,22 +2,28 @@
 
 use super::{Error, InputFileError, InputFileResult, Result};
 use byte_map::ByteMap;
-use inputs::{Exit, Room};
+use inputs::{Exit, Room, WALL};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::io::{BufRead, Seek, SeekFrom};
 use union_find::UnionFind;
 
+/// This module contains the byte map.
 mod byte_map {
     use std::ops::Index;
 
+    /// A mapping from a byte to any value type.
     pub(super) struct ByteMap<V> {
+        /// The inserted keys.
         keys: Vec<u8>,
+        /// The mapping from a key to the index of its value.
         value_index: [usize; 256],
+        /// The inserted values.
         values: Vec<V>,
     }
 
     impl<V> ByteMap<V> {
+        /// Create a new byte map.
         pub(super) fn new() -> Self {
             Self {
                 keys: Vec::with_capacity(256),
@@ -26,6 +32,7 @@ mod byte_map {
             }
         }
 
+        /// Insert a new value at the given key.
         pub(super) fn insert(&mut self, key: u8, value: V) {
             let i = key as usize;
             if self.value_index[i] != usize::MAX {
@@ -38,12 +45,14 @@ mod byte_map {
             self.keys.push(key);
         }
 
+        /// Clear the mapping.
         pub(super) fn clear(&mut self) {
             self.keys.clear();
             self.value_index.fill(usize::MAX);
             self.values.clear();
         }
 
+        /// Construct an iterator over all inserted key-value pairs.
         pub(super) fn iter(&self) -> impl Iterator<Item = (u8, &V)> {
             self.keys
                 .iter()
@@ -61,13 +70,18 @@ mod byte_map {
     }
 }
 
+/// This module contains the union find data structure.
 mod union_find {
+    /// The union find data structure.
     pub(super) struct UnionFind {
+        /// The parents of each element.
         parents: Vec<usize>,
+        /// The size of each element.
         sizes: Vec<usize>,
     }
 
     impl UnionFind {
+        /// Create a new union find data structure.
         pub(super) fn new(n: usize) -> Self {
             Self {
                 parents: (0..n).collect(),
@@ -75,6 +89,7 @@ mod union_find {
             }
         }
 
+        /// Find the parent of the given index.
         pub(super) fn find(&mut self, mut x: usize) -> usize {
             while x != self.parents[x] {
                 self.parents[x] = self.parents[self.parents[x]];
@@ -84,6 +99,7 @@ mod union_find {
             x
         }
 
+        /// Union the two indexes. Returning whether a union was performed.
         pub(super) fn union(&mut self, x: usize, y: usize) -> bool {
             let mut x = self.find(x);
             let mut y = self.find(y);
@@ -102,6 +118,7 @@ mod union_find {
             true
         }
 
+        /// Clear the union find data structure to the same state as calling [`new`].
         pub(super) fn clear(&mut self) {
             self.sizes.fill(1);
             self.parents.clear();
@@ -110,7 +127,9 @@ mod union_find {
     }
 }
 
+/// This module contains the input models.
 mod inputs {
+    /// The exit variations.
     #[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]
     pub(super) enum Exit {
         Top,
@@ -120,8 +139,10 @@ mod inputs {
     }
 
     impl Exit {
+        /// The exit orders.
         pub(super) const EXITS: [Exit; 4] = [Exit::Top, Exit::Right, Exit::Bottom, Exit::Left];
 
+        /// Convert the exit to its flattened index in the grid.
         pub(super) fn to_grid_index(&self, n: usize) -> usize {
             match self {
                 Exit::Top => n / 2,
@@ -131,6 +152,7 @@ mod inputs {
             }
         }
 
+        /// Convert the exit to its index in [`EXITS`].
         pub(super) fn to_order(&self) -> usize {
             match self {
                 Exit::Top => 0,
@@ -140,6 +162,7 @@ mod inputs {
             }
         }
 
+        /// Get the coordinate change to exit the room for a given exit.
         pub(super) fn get_exit_coordinate_change(&self) -> (isize, isize) {
             match self {
                 Exit::Top => (-1, 0),
@@ -149,6 +172,7 @@ mod inputs {
             }
         }
 
+        /// Get the opposite exit.
         pub(super) fn get_opposite(&self) -> Self {
             match self {
                 Exit::Top => Exit::Bottom,
@@ -159,27 +183,39 @@ mod inputs {
         }
     }
 
+    /// The details for an input room.
     pub(super) struct Room {
+        /// The room name.
         pub(super) name: u8,
+        /// The room width.
         pub(super) width: usize,
+        /// The room's recursive graph.
         pub(super) recursive_graph: String,
+        /// The room's mundane graph.
         pub(super) mundane_graph: String,
     }
+
+    pub(super) const WALL: u8 = b'#';
 }
 
+/// The flattened matrix containing the cost between two exits.
 struct ExitCostMatrix {
+    /// The cost matrix.
     cost: [i64; Exit::EXITS.len() * Exit::EXITS.len()],
 }
 
 impl ExitCostMatrix {
+    /// The sentinel cost value.
     const SENTINEL: i64 = -1;
 
+    /// Create a new exit cost matrix.
     fn new() -> Self {
         Self {
             cost: [Self::SENTINEL; _],
         }
     }
 
+    /// Insert the cost between two exits into the matrix.
     fn insert(&mut self, i: Exit, j: Exit, cost: i64) {
         let i = i.to_order();
         let j = j.to_order();
@@ -187,6 +223,7 @@ impl ExitCostMatrix {
         self.cost[j * Exit::EXITS.len() + i] = cost;
     }
 
+    /// Get an iterator over all other connected exits and the respective cost.
     fn iterate_other_exits(&self, source: Exit) -> impl Iterator<Item = (Exit, i64)> {
         let offset = source.to_order() * Exit::EXITS.len();
         Exit::EXITS
@@ -197,6 +234,7 @@ impl ExitCostMatrix {
     }
 }
 
+/// Parse one room from the input.
 fn parse_one_room<R: BufRead>(
     reader: &mut R,
     buffer: &mut String,
@@ -250,11 +288,13 @@ fn parse_one_room<R: BufRead>(
     }))
 }
 
+/// Encode the index and exit into a state.
 #[inline]
 fn encode_state(i: usize, exit: Exit) -> usize {
     i * Exit::EXITS.len() + exit.to_order()
 }
 
+/// Decode the state int the index and exit.
 #[inline]
 fn decode_state(state: usize) -> (usize, Exit) {
     (
@@ -263,6 +303,7 @@ fn decode_state(state: usize) -> (usize, Exit) {
     )
 }
 
+/// Get the exit cost matrix for a mundane room.
 #[inline]
 fn get_mundane_exit_costs(
     queue: &mut VecDeque<usize>,
@@ -329,7 +370,7 @@ fn get_mundane_exit_costs(
     exit_costs
 }
 
-// Get the exit target counts for each room.
+// Get the exit target counts for each recursive room.
 //
 // Note:
 //
@@ -401,6 +442,7 @@ fn get_room_exit_target_counts(
     room_exit_target_counts
 }
 
+/// Get the exit cost matrix for a recursive room.
 #[inline]
 fn get_recursive_exit_costs(
     heap: &mut BinaryHeap<Reverse<(i64, usize)>>,
@@ -494,6 +536,7 @@ fn get_recursive_exit_costs(
     exit_costs
 }
 
+/// Get the exact cost to traverse between two exits.
 #[inline]
 fn get_exact_cost(
     heap: &mut BinaryHeap<Reverse<(i64, usize)>>,
@@ -567,8 +610,6 @@ fn get_exact_cost(
         "Could not find answer.".to_string(),
     )))
 }
-
-const WALL: u8 = b'#';
 
 /// Day 12 solver.
 pub struct Solver<R> {
