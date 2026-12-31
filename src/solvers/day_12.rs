@@ -110,74 +110,74 @@ mod union_find {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]
-enum Door {
+enum Exit {
     Top,
     Right,
     Bottom,
     Left,
 }
 
-impl Door {
-    const DOORS: [Door; 4] = [Door::Top, Door::Right, Door::Bottom, Door::Left];
+impl Exit {
+    const EXITS: [Exit; 4] = [Exit::Top, Exit::Right, Exit::Bottom, Exit::Left];
 
     fn to_grid_index(&self, n: usize) -> usize {
         match self {
-            Door::Top => n / 2,
-            Door::Right => n / 2 * n + n - 1,
-            Door::Bottom => (n - 1) * n + n / 2,
-            Door::Left => n / 2 * n,
+            Exit::Top => n / 2,
+            Exit::Right => n / 2 * n + n - 1,
+            Exit::Bottom => (n - 1) * n + n / 2,
+            Exit::Left => n / 2 * n,
         }
     }
 
     fn to_order(&self) -> usize {
         match self {
-            Door::Top => 0,
-            Door::Right => 1,
-            Door::Bottom => 2,
-            Door::Left => 3,
+            Exit::Top => 0,
+            Exit::Right => 1,
+            Exit::Bottom => 2,
+            Exit::Left => 3,
         }
     }
 
     fn get_exit_coordinate_change(&self) -> (isize, isize) {
         match self {
-            Door::Top => (-1, 0),
-            Door::Right => (0, 1),
-            Door::Bottom => (1, 0),
-            Door::Left => (0, -1),
+            Exit::Top => (-1, 0),
+            Exit::Right => (0, 1),
+            Exit::Bottom => (1, 0),
+            Exit::Left => (0, -1),
         }
     }
 
-    fn get_opposite_door(&self) -> Self {
+    fn get_opposite(&self) -> Self {
         match self {
-            Door::Top => Door::Bottom,
-            Door::Right => Door::Left,
-            Door::Bottom => Door::Top,
-            Door::Left => Door::Right,
+            Exit::Top => Exit::Bottom,
+            Exit::Right => Exit::Left,
+            Exit::Bottom => Exit::Top,
+            Exit::Left => Exit::Right,
         }
     }
 }
 
-impl TryFrom<usize> for Door {
+impl TryFrom<usize> for Exit {
     type Error = InputFileError;
 
     fn try_from(value: usize) -> InputFileResult<Self> {
         match value {
-            0 => Ok(Door::Top),
-            1 => Ok(Door::Right),
-            2 => Ok(Door::Bottom),
-            3 => Ok(Door::Left),
+            0 => Ok(Exit::Top),
+            1 => Ok(Exit::Right),
+            2 => Ok(Exit::Bottom),
+            3 => Ok(Exit::Left),
             _ => Err(InputFileError::InvalidInput(
-                "Invalid door type.".to_string(),
+                "Invalid exit type.".to_string(),
             )),
         }
     }
 }
 
-struct DoorToDoorMap {
-    cost: [i64; Door::DOORS.len() * Door::DOORS.len()],
+struct ExitCostMatrix {
+    cost: [i64; Exit::EXITS.len() * Exit::EXITS.len()],
 }
 
-impl DoorToDoorMap {
+impl ExitCostMatrix {
     const SENTINEL: i64 = -1;
 
     fn new() -> Self {
@@ -186,31 +186,31 @@ impl DoorToDoorMap {
         }
     }
 
-    fn insert(&mut self, door_a: Door, door_b: Door, cost: i64) {
-        let i = door_a.to_order();
-        let j = door_b.to_order();
-        self.cost[i * Door::DOORS.len() + j] = cost;
-        self.cost[j * Door::DOORS.len() + i] = cost;
+    fn insert(&mut self, i: Exit, j: Exit, cost: i64) {
+        let i = i.to_order();
+        let j = j.to_order();
+        self.cost[i * Exit::EXITS.len() + j] = cost;
+        self.cost[j * Exit::EXITS.len() + i] = cost;
     }
 
-    fn iterate_other_doors(&self, source_door: Door) -> impl Iterator<Item = (Door, i64)> {
-        let offset = source_door.to_order() * Door::DOORS.len();
-        Door::DOORS
+    fn iterate_other_exits(&self, source: Exit) -> impl Iterator<Item = (Exit, i64)> {
+        let offset = source.to_order() * Exit::EXITS.len();
+        Exit::EXITS
             .into_iter()
             .enumerate()
             .filter(move |&(i, _)| self.cost[offset + i] != Self::SENTINEL)
-            .map(move |(i, door)| (door, self.cost[offset + i]))
+            .map(move |(i, exit)| (exit, self.cost[offset + i]))
     }
 }
 
-fn flatten_index_and_door(i: usize, door: Door) -> usize {
-    i * Door::DOORS.len() + door.to_order()
+fn encode_state(i: usize, exit: Exit) -> usize {
+    i * Exit::EXITS.len() + exit.to_order()
 }
 
-fn unflatten_index_and_door(state: usize) -> (usize, Door) {
+fn decode_state(state: usize) -> (usize, Exit) {
     (
-        state / Door::DOORS.len(),
-        Door::DOORS[state % Door::DOORS.len()],
+        state / Exit::EXITS.len(),
+        Exit::EXITS[state % Exit::EXITS.len()],
     )
 }
 
@@ -311,23 +311,24 @@ where
             n = room.width;
         }
 
-        let mut node_steps = ByteMap::new();
+        let mut room_exit_costs = ByteMap::new();
         let mut seen = vec![false; n * n];
-        let mut target_doors = vec![None; n * n * Door::DOORS.len()];
-        for door in Door::DOORS {
-            target_doors[door.to_grid_index(n)] = Some(door);
+        let mut exit_order = vec![None; n * n * Exit::EXITS.len()];
+        for exit in Exit::EXITS {
+            exit_order[exit.to_grid_index(n)] = Some(exit);
         }
 
         for (room_id, graph) in mundane_graph.iter() {
-            let mut room_steps = DoorToDoorMap::new();
-            for start_door in Door::DOORS {
-                let start_coord = start_door.to_grid_index(n);
+            let mut exit_costs = ExitCostMatrix::new();
+
+            for start_exit in Exit::EXITS {
+                let start_coord = start_exit.to_grid_index(n);
 
                 let mut queue = VecDeque::from([start_coord]);
                 seen.fill(false);
                 seen[start_coord] = true;
                 let mut steps = 0;
-                let mut remaining_targets = Door::DOORS.len() - 1 - start_door.to_order();
+                let mut remaining_targets = Exit::EXITS.len() - 1 - start_exit.to_order();
 
                 while remaining_targets > 0 && !queue.is_empty() {
                     steps += 1;
@@ -352,15 +353,15 @@ where
                             }
 
                             seen[next] = true;
-                            if let Some(next_door) = target_doors[next]
-                                && start_door < next_door
+                            if let Some(next_exit) = exit_order[next]
+                                && start_exit < next_exit
                             {
                                 remaining_targets -= 1;
-                                room_steps.insert(start_door, next_door, steps);
+                                exit_costs.insert(start_exit, next_exit, steps);
 
                                 // All mundane rooms only have one opening in the middle of each
                                 // side. Thus, there is never a case where there is a shortest path
-                                // that crosses an exit door that is not the target door.
+                                // that crosses an exit that is not the target exit.
                                 continue;
                             }
 
@@ -370,43 +371,43 @@ where
                 }
             }
 
-            node_steps.insert(room_id, room_steps);
+            room_exit_costs.insert(room_id, exit_costs);
         }
 
         let mut heap = BinaryHeap::new();
-        let mut new_node_steps = ByteMap::new();
-        let mut seen = vec![i64::MAX; n * n * Door::DOORS.len()];
+        let mut new_room_exit_costs = ByteMap::new();
+        let mut seen = vec![i64::MAX; n * n * Exit::EXITS.len()];
         let mut uf = UnionFind::new(seen.len());
-        for door in Door::DOORS.into_iter().rev() {
-            target_doors[door.to_grid_index(n)] = None;
-            target_doors[flatten_index_and_door(door.to_grid_index(n), door)] = Some(door);
+        for exit in Exit::EXITS.into_iter().rev() {
+            exit_order[exit.to_grid_index(n)] = None;
+            exit_order[encode_state(exit.to_grid_index(n), exit)] = Some(exit);
         }
 
         // The recursive graph maintains its exit point relations throughout all recursions.
         // Additionally, some exit points can never be connected to each other. Pre-compute the
         // number of connected exit points to early stop when all costs have been determined.
-        let mut available_targets = ByteMap::new();
-        for (primary_room_id, graph) in recursive_graph.iter() {
+        let mut room_exit_target_counts = ByteMap::new();
+        for (room_id, graph) in recursive_graph.iter() {
             uf.clear();
             for flat_i in 0..(n * n) {
                 let i = flat_i / n;
                 let j = flat_i % n;
 
-                for door in Door::DOORS {
-                    let current_state = flatten_index_and_door(flat_i, door);
+                for exit in Exit::EXITS {
+                    let current_state = encode_state(flat_i, exit);
 
-                    for (next_door, _) in
-                        node_steps[graph.as_bytes()[flat_i]].iterate_other_doors(door)
+                    for (next_exit, _) in
+                        room_exit_costs[graph.as_bytes()[flat_i]].iterate_other_exits(exit)
                     {
-                        if next_door <= door {
+                        if next_exit <= exit {
                             continue;
                         }
 
-                        let next_state = flatten_index_and_door(flat_i, next_door);
+                        let next_state = encode_state(flat_i, next_exit);
                         uf.union(current_state, next_state);
                     }
 
-                    let (d_i, d_j) = door.get_exit_coordinate_change();
+                    let (d_i, d_j) = exit.get_exit_coordinate_change();
                     let next = if let (Some(n_i), Some(n_j)) =
                         (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
                         && n_i < n
@@ -417,24 +418,22 @@ where
                         continue;
                     };
 
-                    let next_door = door.get_opposite_door();
-                    let next_state = flatten_index_and_door(next, next_door);
+                    let next_exit = exit.get_opposite();
+                    let next_state = encode_state(next, next_exit);
                     uf.union(current_state, next_state);
                 }
             }
 
-            available_targets.insert(
-                primary_room_id,
-                Door::DOORS
+            room_exit_target_counts.insert(
+                room_id,
+                Exit::EXITS
                     .into_iter()
-                    .map(|start_door| {
-                        let current_state =
-                            flatten_index_and_door(start_door.to_grid_index(n), start_door);
-                        Door::DOORS[start_door.to_order() + 1..]
+                    .map(|start_exit| {
+                        let current_state = encode_state(start_exit.to_grid_index(n), start_exit);
+                        Exit::EXITS[start_exit.to_order() + 1..]
                             .into_iter()
-                            .filter(|&&door| {
-                                let next_state =
-                                    flatten_index_and_door(door.to_grid_index(n), door);
+                            .filter(|&&exit| {
+                                let next_state = encode_state(exit.to_grid_index(n), exit);
                                 uf.find(current_state) == uf.find(next_state)
                             })
                             .count()
@@ -444,20 +443,21 @@ where
         }
 
         for _ in 0..8 {
-            new_node_steps.clear();
+            new_room_exit_costs.clear();
 
-            for (primary_room_id, graph) in recursive_graph.iter() {
-                let mut room_steps = DoorToDoorMap::new();
-                for start_door in Door::DOORS {
-                    let start_coord = start_door.to_grid_index(n);
-                    let start = flatten_index_and_door(start_coord, start_door);
+            for (room_id, graph) in recursive_graph.iter() {
+                let mut exit_costs = ExitCostMatrix::new();
+
+                for start_exit in Exit::EXITS {
+                    let start_coord = start_exit.to_grid_index(n);
+                    let start = encode_state(start_coord, start_exit);
 
                     heap.clear();
                     heap.push(Reverse((0i64, start)));
                     seen.fill(i64::MAX);
                     seen[start] = 0;
                     let mut remaining_targets =
-                        available_targets[primary_room_id][start_door.to_order()];
+                        room_exit_target_counts[room_id][start_exit.to_order()];
 
                     while let Some(Reverse((curr_cost, state))) = heap.pop()
                         && remaining_targets > 0
@@ -466,30 +466,30 @@ where
                             continue;
                         }
 
-                        let (flat_i, door) = unflatten_index_and_door(state);
+                        let (flat_i, exit) = decode_state(state);
 
-                        if let Some(next_door) = target_doors[state]
-                            && start_door < next_door
+                        if let Some(next_exit) = exit_order[state]
+                            && start_exit < next_exit
                         {
                             remaining_targets -= 1;
-                            room_steps.insert(start_door, next_door, curr_cost);
+                            exit_costs.insert(start_exit, next_exit, curr_cost);
 
                             // Similar to the mundane graph, there wont be a shortest path that
-                            // passes through an exit door that is not the target.
+                            // passes through an exit that is not the target.
                             continue;
                         }
 
                         let i = flat_i / n;
                         let j = flat_i % n;
 
-                        for (next_door, cost) in
-                            node_steps[graph.as_bytes()[flat_i]].iterate_other_doors(door)
+                        for (next_exit, cost) in
+                            room_exit_costs[graph.as_bytes()[flat_i]].iterate_other_exits(exit)
                         {
                             let next_cost = curr_cost + cost;
-                            let next_state = flatten_index_and_door(flat_i, next_door);
+                            let next_state = encode_state(flat_i, next_exit);
 
-                            if let Some(next_door) = target_doors[next_state]
-                                && start_door < next_door
+                            if let Some(next_exit) = exit_order[next_state]
+                                && start_exit < next_exit
                             {
                                 if seen[next_state] <= next_cost {
                                     continue;
@@ -502,7 +502,7 @@ where
 
                             let next_cost = next_cost + 1;
 
-                            let (d_i, d_j) = next_door.get_exit_coordinate_change();
+                            let (d_i, d_j) = next_exit.get_exit_coordinate_change();
                             let next = if let (Some(n_i), Some(n_j)) =
                                 (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
                                 && n_i < n
@@ -513,8 +513,8 @@ where
                                 continue;
                             };
 
-                            let next_door = next_door.get_opposite_door();
-                            let next_state = flatten_index_and_door(next, next_door);
+                            let next_exit = next_exit.get_opposite();
+                            let next_state = encode_state(next, next_exit);
                             if seen[next_state] <= next_cost {
                                 continue;
                             }
@@ -525,21 +525,21 @@ where
                     }
                 }
 
-                new_node_steps.insert(primary_room_id, room_steps);
+                new_room_exit_costs.insert(room_id, exit_costs);
             }
 
-            std::mem::swap(&mut node_steps, &mut new_node_steps);
+            std::mem::swap(&mut room_exit_costs, &mut new_room_exit_costs);
         }
 
         let graph = &recursive_graph[b'T'];
-        let start_door = Door::Left;
-        let start_coord = start_door.to_grid_index(n);
-        let start = flatten_index_and_door(start_coord, start_door);
+        let start_exit = Exit::Left;
+        let start_coord = start_exit.to_grid_index(n);
+        let start = encode_state(start_coord, start_exit);
         heap.clear();
         heap.push(Reverse((0i64, start)));
         seen.fill(i64::MAX);
         seen[start] = 0i64;
-        let target = flatten_index_and_door(Door::Right.to_grid_index(n), Door::Right);
+        let target = encode_state(Exit::Right.to_grid_index(n), Exit::Right);
 
         while let Some(Reverse((curr_cost, state))) = heap.pop() {
             if seen[state] < curr_cost {
@@ -550,15 +550,16 @@ where
                 return Ok(curr_cost.to_string());
             }
 
-            let (flat_i, door) = unflatten_index_and_door(state);
+            let (flat_i, exit) = decode_state(state);
 
             let i = flat_i / n;
             let j = flat_i % n;
 
-            for (next_door, cost) in node_steps[graph.as_bytes()[flat_i]].iterate_other_doors(door)
+            for (next_exit, cost) in
+                room_exit_costs[graph.as_bytes()[flat_i]].iterate_other_exits(exit)
             {
                 let next_cost = curr_cost + cost;
-                let next_state = flatten_index_and_door(flat_i, next_door);
+                let next_state = encode_state(flat_i, next_exit);
 
                 if next_state == target {
                     if seen[next_state] <= next_cost {
@@ -572,7 +573,7 @@ where
 
                 let next_cost = next_cost + 1;
 
-                let (d_i, d_j) = next_door.get_exit_coordinate_change();
+                let (d_i, d_j) = next_exit.get_exit_coordinate_change();
                 let next = if let (Some(n_i), Some(n_j)) =
                     (i.checked_add_signed(d_i), j.checked_add_signed(d_j))
                     && n_i < n
@@ -583,8 +584,8 @@ where
                     continue;
                 };
 
-                let next_door = next_door.get_opposite_door();
-                let next_state = flatten_index_and_door(next, next_door);
+                let next_exit = next_exit.get_opposite();
+                let next_state = encode_state(next, next_exit);
                 if seen[next_state] <= next_cost {
                     continue;
                 }
